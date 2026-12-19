@@ -1,0 +1,31 @@
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+.hypothesis/
+
+# Secrets
+.env
+
+# Brownie build output
+build/
+reports/
+
+# Dataset and run-time state (not versioned)
+data/
+runtime/
+runs/
+*.pkl
+*.log
+
+# Frontend
+node_modules/
+frontend/build/
+
+# Tooling
+.playwright-mcp/
