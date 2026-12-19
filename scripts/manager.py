@@ -5,9 +5,15 @@
 from swarmvision import settings
 from swarmvision.aggregation import aggregate
 from swarmvision.chain import EventCursor, get_manager_account, load_contract
-from swarmvision.data import load_simulation_state, make_dataset, pooled_test_samples
+from swarmvision.data import load_simulation_state, make_dataset, pooled_samples
 from swarmvision.evaluation import evaluate_global_model, format_round, save_round_reports
-from swarmvision.model import create_model, encode_compile_info, encode_model, set_reproducibility
+from swarmvision.model import (
+    compile_arguments,
+    create_model,
+    encode_compile_info,
+    encode_model,
+    set_reproducibility,
+)
 from swarmvision.storage import WeightStore
 
 
@@ -32,10 +38,12 @@ def main():
     store = WeightStore()
 
     # Simulation only: the manager evaluates the global model on the pooled
-    # test data. In production it would never see the hospitals' data.
+    # test data and tunes the decision threshold on the pooled validation data.
+    # In production it would never see the hospitals' data.
     model = create_model()
-    model.compile(**settings.COMPILE_INFO)
-    test_dataset = make_dataset(pooled_test_samples(hospitals))
+    model.compile(**compile_arguments())
+    test_dataset = make_dataset(pooled_samples(hospitals, "test"))
+    val_dataset = make_dataset(pooled_samples(hospitals, "val"))
     model.summary()
 
     # Publish the model and compile information, then start.
@@ -62,7 +70,7 @@ def main():
         contract.send_aggregated_weights(store.put(aggregated), {"from": manager})
 
         model.set_weights(aggregated)
-        report = evaluate_global_model(model, test_dataset, round_number)
+        report = evaluate_global_model(model, test_dataset, round_number, val_dataset)
         reports.append(report)
         save_round_reports(reports)
         print(format_round(report))

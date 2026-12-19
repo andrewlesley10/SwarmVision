@@ -170,10 +170,10 @@ What this gives: no owner-only functions, a round that continues when one node d
 
 ## 5. Dataset and evaluation
 
-- Re-run the full seven rounds on the current leak-free split and replace the saved result.
-- The test set has 126 images. Report confidence intervals, or use cross-validation over the original (non-augmented) images.
-- Handle class imbalance in the validation and test sets explicitly: report recall and precision per class, and consider a decision threshold tuned for OSCC recall.
-- Stain normalisation (for example Macenko) is the usual next step for H&E images from different labs.
+- Repeat the full run with the class-imbalance changes (balanced metrics, tuned threshold, early stopping on validation AUC, fresh optimiser every round) and replace `results/run_8_rounds.json`. The saved run predates them.
+- Find out why the global model predicted a single class in rounds 1 to 4 of the saved run. Its AUC was already 0.70 in those rounds, so the ranking was partly right and the fixed 0.5 cut-off may be most of the problem. Averaging the BatchNormalization statistics of barely trained models is another suspect.
+- The test set has 126 images. Report confidence intervals, or use five-fold cross-validation over the 1,224 original (non-augmented) images, augmenting only the training folds.
+- Add more Normal images. Only 231 distinct Normal images are available for training. ORCHID (Zenodo) includes normal tissue; images from another lab will need stain normalisation (for example Macenko).
 
 ## 6. Dashboard follow-ups
 

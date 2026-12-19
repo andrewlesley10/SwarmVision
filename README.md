@@ -190,7 +190,19 @@ How to read these numbers:
 - The test set is 75% OSCC, so a model that always answers "OSCC" scores 75.4%. The model finds 96% of the OSCC images but only 61% of the Normal ones.
 - With 126 test images the accuracy is uncertain by about ±6 points, so rounds 5 to 8 are not meaningfully different.
 - In rounds 1 to 4 the global model predicted a single class. The cause has not been investigated.
-- Each hospital's learning rate is halved when its validation loss stalls and is not reset between rounds, so it reaches its floor by round 8 and the last rounds change the model very little.
+- In this run each hospital's learning rate was halved when its validation loss stalled and was not reset between rounds, so it reached its floor by round 8 and the last rounds changed the model very little.
+- Balanced accuracy (the mean of the two recalls) after round 8 is 78.5%.
+
+This run was made before the changes described under [Class imbalance](#class-imbalance). It has not been repeated with them.
+
+### Class imbalance
+
+About a quarter of the original images are Normal (290 of 1,224). The dataset's `train` folder looks balanced only because it holds more augmented copies of the Normal images. The code deals with this in four ways:
+
+- **Metrics.** Every round reports balanced accuracy, OSCC recall (sensitivity), Normal recall (specificity) and F1 next to accuracy and AUC. A model that always gives one answer scores 50% balanced accuracy.
+- **Decision threshold.** After each round the cut-off between Normal and OSCC is tuned for balanced accuracy on the pooled validation images. The test results at that cut-off are stored beside the default ones, under `tuned` in the round report, and shown in the round's details in the Results tab.
+- **Early stopping.** Hospitals stop training and lower the learning rate on validation AUC, which does not depend on the class mix.
+- **Fresh optimiser every round.** Each hospital compiles its model again at the start of a round, so a learning rate lowered in one round does not carry over to the next.
 
 ### Earlier runs
 
@@ -200,7 +212,8 @@ How to read these numbers:
 
 - The manager aggregates the weights off chain and owns the contract, so it is a trusted party.
 - The hospitals receive randomly shuffled data, so they all see the same kind of images.
-- The training images are balanced (49% Normal), but the validation and test images are about 76% OSCC. Early stopping and the reported accuracy are therefore measured on a different class mix from the one the model trains on.
+- The training images are balanced (49% Normal) through augmented copies, but the validation and test images are about 76% OSCC, and there are only 231 distinct Normal training images.
+- The manager tunes the decision threshold on the pooled validation images, which a real deployment would not allow either.
 - The validation sets are small (60, 35 and 25 images per hospital) and the pooled test set has 126 images, so early stopping is noisy and the metrics move by several points from run to run.
 - The dataset has no patient identifiers, so images from one patient may sit on both sides of the split.
 - All hospitals run in one process on one machine, on a local test chain.

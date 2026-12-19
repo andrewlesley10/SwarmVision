@@ -29,12 +29,20 @@ export const STAGE_LABELS = {
   stopped: 'Stopped',
 };
 
-// Recall on the positive (OSCC) class from a [[tn, fp], [fn, tp]] matrix.
-export function positiveRecall(matrix) {
+// Recall of one class (0 = Normal, 1 = OSCC) from a [[tn, fp], [fn, tp]] matrix.
+export function classRecall(matrix, index) {
   if (!matrix) return null;
-  const [falseNegatives, truePositives] = matrix[1];
-  const total = falseNegatives + truePositives;
-  return total ? truePositives / total : null;
+  const total = matrix[index][0] + matrix[index][1];
+  return total ? matrix[index][index] / total : null;
+}
+
+export const positiveRecall = (matrix) => classRecall(matrix, 1);
+
+// Mean of the two class recalls: 50% for a model that always gives one answer.
+export function balancedAccuracy(matrix) {
+  const normal = classRecall(matrix, 0);
+  const oscc = classRecall(matrix, 1);
+  return normal == null || oscc == null ? null : (normal + oscc) / 2;
 }
 
 export const dateTime = (epochSeconds) =>

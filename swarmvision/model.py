@@ -54,3 +54,19 @@ def encode_compile_info(compile_info=None):
 
 def decode_compile_info(encoded):
     return json.loads(encoded.decode("utf-8"))
+
+
+def compile_arguments(compile_info=None):
+    """Arguments for `model.compile`, built from the compile information.
+
+    The AUC metric gets a fixed name, so callbacks can always monitor "val_auc".
+    Compiling again with these arguments also gives the model a fresh optimiser.
+    """
+    import tensorflow as tf
+
+    arguments = dict(compile_info or settings.COMPILE_INFO)
+    arguments["metrics"] = [
+        tf.keras.metrics.AUC(name="auc") if metric == "AUC" else metric
+        for metric in arguments.get("metrics", [])
+    ]
+    return arguments

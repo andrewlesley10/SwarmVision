@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import LineChart from './LineChart';
-import { decimal, percent, positiveRecall } from '../format';
+import { balancedAccuracy, classRecall, decimal, percent, positiveRecall } from '../format';
 
 // Categorical slots 1 and 2 of the chart palette; the values follow the theme.
 const BLUE = 'var(--series-1)';
@@ -17,12 +17,12 @@ function Tile({ label, value, hint }) {
   );
 }
 
-function ConfusionMatrix({ matrix }) {
+function ConfusionMatrix({ matrix, title = 'Confusion matrix' }) {
   if (!Array.isArray(matrix) || matrix.length !== 2) return <p className="muted">No confusion matrix.</p>;
   const largest = Math.max(...matrix.flat(), 1);
   return (
     <div className="confusion">
-      <h4>Confusion matrix</h4>
+      <h4>{title}</h4>
       <table>
         <thead>
           <tr>
@@ -61,6 +61,50 @@ function ConfusionMatrix({ matrix }) {
   );
 }
 
+// The same test images scored again with the cut-off chosen on the validation images.
+function TunedThreshold({ report }) {
+  const { tuned } = report;
+  if (!tuned) return null;
+  const rows = [
+    ['Default (0.500)', report.confusion_matrix],
+    [`Tuned (${decimal(tuned.threshold)})`, tuned.confusion_matrix],
+  ];
+  return (
+    <div className="tuned">
+      <h4>Decision threshold</h4>
+      <p className="muted">
+        The tuned cut-off is the one with the best balanced accuracy on the validation images. Both rows
+        are measured on the test images.
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Threshold</th>
+            <th>Accuracy</th>
+            <th>Balanced accuracy</th>
+            <th>OSCC recall</th>
+            <th>Normal recall</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, matrix]) => {
+            const total = matrix.flat().reduce((sum, count) => sum + count, 0);
+            return (
+              <tr key={label}>
+                <td>{label}</td>
+                <td>{percent(total ? (matrix[0][0] + matrix[1][1]) / total : null)}</td>
+                <td>{percent(balancedAccuracy(matrix))}</td>
+                <td>{percent(classRecall(matrix, 1))}</td>
+                <td>{percent(classRecall(matrix, 0))}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Results({ reports }) {
   const [expanded, setExpanded] = useState(null);
 
@@ -81,8 +125,18 @@ function Results({ reports }) {
     <div className="stack">
       <section className="tiles">
         <Tile label="Accuracy" value={percent(latest.metrics.accuracy)} hint={`Round ${latest.round}, pooled test set`} />
+        <Tile
+          label="Balanced accuracy"
+          value={percent(balancedAccuracy(latest.confusion_matrix))}
+          hint="Mean of the two recalls; 50% is guessing"
+        />
         <Tile label="AUC" value={decimal(latest.metrics.auc)} hint="1.0 is perfect, 0.5 is guessing" />
         <Tile label="OSCC recall" value={percent(positiveRecall(latest.confusion_matrix))} hint="Cancer cases detected" />
+        <Tile
+          label="Normal recall"
+          value={percent(classRecall(latest.confusion_matrix, 0))}
+          hint="Healthy samples recognised"
+        />
         <Tile label="Loss" value={decimal(latest.metrics.loss)} hint="Lower is better" />
       </section>
 
@@ -114,8 +168,10 @@ function Results({ reports }) {
               <th>Round</th>
               <th>Loss</th>
               <th>Accuracy</th>
+              <th>Balanced accuracy</th>
               <th>AUC</th>
               <th>OSCC recall</th>
+              <th>Normal recall</th>
               <th />
             </tr>
           </thead>
@@ -126,8 +182,10 @@ function Results({ reports }) {
                   <td>{report.round}</td>
                   <td>{decimal(report.metrics.loss)}</td>
                   <td>{percent(report.metrics.accuracy)}</td>
+                  <td>{percent(balancedAccuracy(report.confusion_matrix))}</td>
                   <td>{decimal(report.metrics.auc)}</td>
                   <td>{percent(positiveRecall(report.confusion_matrix))}</td>
+                  <td>{percent(classRecall(report.confusion_matrix, 0))}</td>
                   <td className="right">
                     <button
                       className="button button-ghost"
@@ -140,7 +198,7 @@ function Results({ reports }) {
                 </tr>
                 {expanded === report.round && (
                   <tr className="details">
-                    <td colSpan="6">
+                    <td colSpan="8">
                       <div className="details-grid">
                         <div>
                           <h4>Classification report</h4>
@@ -148,6 +206,7 @@ function Results({ reports }) {
                         </div>
                         <ConfusionMatrix matrix={report.confusion_matrix} />
                       </div>
+                      <TunedThreshold report={report} />
                     </td>
                   </tr>
                 )}

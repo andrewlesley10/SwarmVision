@@ -13,8 +13,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATASET_PATH = Path(
     os.environ.get("SWARMVISION_DATA_DIR", PROJECT_ROOT / "data" / "OralCancerHistopathology")
 )
-CONFIG_PATH = PROJECT_ROOT / "config" / "fl_config.json"
-RUNTIME_DIR = PROJECT_ROOT / "runtime"
+CONFIG_PATH = Path(os.environ.get("SWARMVISION_CONFIG", PROJECT_ROOT / "config" / "fl_config.json"))
+RUNTIME_DIR = Path(os.environ.get("SWARMVISION_RUNTIME_DIR", PROJECT_ROOT / "runtime"))
 SIMULATION_STATE_PATH = RUNTIME_DIR / "simulation.json"
 ROUND_REPORTS_PATH = RUNTIME_DIR / "all_rounds.json"
 RUNS_DIR = PROJECT_ROOT / "runs"  # archive of finished runs

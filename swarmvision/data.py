@@ -108,9 +108,9 @@ def load_simulation_state():
     return hospitals, state["contract"]
 
 
-def pooled_test_samples(hospitals):
-    """Test samples of every hospital, used to evaluate the global model."""
-    return [sample for hospital in hospitals.values() for sample in hospital.dataset["test"]]
+def pooled_samples(hospitals, split):
+    """One split ("val" or "test") of every hospital, used to evaluate the global model."""
+    return [sample for hospital in hospitals.values() for sample in hospital.dataset[split]]
 
 
 # --------------------------------------------------------- input pipeline
