@@ -1,0 +1,154 @@
+[
+  {
+    "round": 1,
+    "metrics": {
+      "loss": 0.6562314629554749,
+      "accuracy": 0.7539682388305664,
+      "auc": 0.6448217317487266
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.00      0.00      0.00        31\n        OSCC       0.75      1.00      0.86        95\n\n    accuracy                           0.75       126\n   macro avg       0.38      0.50      0.43       126\nweighted avg       0.57      0.75      0.65       126\n",
+    "confusion_matrix": [
+      [
+        0,
+        31
+      ],
+      [
+        0,
+        95
+      ]
+    ]
+  },
+  {
+    "round": 2,
+    "metrics": {
+      "loss": 0.8255854249000549,
+      "accuracy": 0.2460317462682724,
+      "auc": 0.699830220713073
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.25      1.00      0.39        31\n        OSCC       0.00      0.00      0.00        95\n\n    accuracy                           0.25       126\n   macro avg       0.12      0.50      0.20       126\nweighted avg       0.06      0.25      0.10       126\n",
+    "confusion_matrix": [
+      [
+        31,
+        0
+      ],
+      [
+        95,
+        0
+      ]
+    ]
+  },
+  {
+    "round": 3,
+    "metrics": {
+      "loss": 0.8421108722686768,
+      "accuracy": 0.2460317462682724,
+      "auc": 0.7069609507640067
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.25      1.00      0.39        31\n        OSCC       0.00      0.00      0.00        95\n\n    accuracy                           0.25       126\n   macro avg       0.12      0.50      0.20       126\nweighted avg       0.06      0.25      0.10       126\n",
+    "confusion_matrix": [
+      [
+        31,
+        0
+      ],
+      [
+        95,
+        0
+      ]
+    ]
+  },
+  {
+    "round": 4,
+    "metrics": {
+      "loss": 0.7248234748840332,
+      "accuracy": 0.4841269850730896,
+      "auc": 0.7633276740237691
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.31      0.87      0.45        31\n        OSCC       0.89      0.36      0.51        95\n\n    accuracy                           0.48       126\n   macro avg       0.60      0.61      0.48       126\nweighted avg       0.75      0.48      0.50       126\n",
+    "confusion_matrix": [
+      [
+        27,
+        4
+      ],
+      [
+        61,
+        34
+      ]
+    ]
+  },
+  {
+    "round": 5,
+    "metrics": {
+      "loss": 0.30743736028671265,
+      "accuracy": 0.8809523582458496,
+      "auc": 0.9375212224108659
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.86      0.61      0.72        31\n        OSCC       0.88      0.97      0.92        95\n\n    accuracy                           0.88       126\n   macro avg       0.87      0.79      0.82       126\nweighted avg       0.88      0.88      0.87       126\n",
+    "confusion_matrix": [
+      [
+        19,
+        12
+      ],
+      [
+        3,
+        92
+      ]
+    ]
+  },
+  {
+    "round": 6,
+    "metrics": {
+      "loss": 0.30538079142570496,
+      "accuracy": 0.8571428656578064,
+      "auc": 0.9446519524617997
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.81      0.55      0.65        31\n        OSCC       0.87      0.96      0.91        95\n\n    accuracy                           0.86       126\n   macro avg       0.84      0.75      0.78       126\nweighted avg       0.85      0.86      0.85       126\n",
+    "confusion_matrix": [
+      [
+        17,
+        14
+      ],
+      [
+        4,
+        91
+      ]
+    ]
+  },
+  {
+    "round": 7,
+    "metrics": {
+      "loss": 0.3022390902042389,
+      "accuracy": 0.8730158805847168,
+      "auc": 0.9439728353140916
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.83      0.61      0.70        31\n        OSCC       0.88      0.96      0.92        95\n\n    accuracy                           0.87       126\n   macro avg       0.85      0.79      0.81       126\nweighted avg       0.87      0.87      0.87       126\n",
+    "confusion_matrix": [
+      [
+        19,
+        12
+      ],
+      [
+        4,
+        91
+      ]
+    ]
+  },
+  {
+    "round": 8,
+    "metrics": {
+      "loss": 0.3021751642227173,
+      "accuracy": 0.8730158805847168,
+      "auc": 0.9426146010186757
+    },
+    "report": "              precision    recall  f1-score   support\n\n      Normal       0.83      0.61      0.70        31\n        OSCC       0.88      0.96      0.92        95\n\n    accuracy                           0.87       126\n   macro avg       0.85      0.79      0.81       126\nweighted avg       0.87      0.87      0.87       126\n",
+    "confusion_matrix": [
+      [
+        19,
+        12
+      ],
+      [
+        4,
+        91
+      ]
+    ]
+  }
+]

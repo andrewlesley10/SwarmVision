@@ -1,0 +1,5 @@
+{
+    "rounds": 8,
+    "epochs": 20,
+    "aggregation": "fedavg"
+}

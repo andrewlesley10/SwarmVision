@@ -1,0 +1,9 @@
+{
+  "short_name": "SwarmVision",
+  "name": "SwarmVision federated learning dashboard",
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#0b0b0b",
+  "background_color": "#0b0b0b"
+}

@@ -1,0 +1,116 @@
+[
+    {
+        "round": 1,
+        "metrics": {
+            "loss": 0.7037765383720398,
+            "accuracy": 0.5186136364936829,
+            "auc": 0.38029042904290433
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.00      0.00      0.00       375\n     Class 1       0.52      1.00      0.68       404\n\n    accuracy                           0.52       779\n   macro avg       0.26      0.50      0.34       779\nweighted avg       0.27      0.52      0.35       779\n",
+        "confusion_matrix": [
+            [
+                0,
+                375
+            ],
+            [
+                0,
+                404
+            ]
+        ]
+    },
+    {
+        "round": 2,
+        "metrics": {
+            "loss": 0.7244832515716553,
+            "accuracy": 0.5494223237037659,
+            "auc": 0.72203300330033
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.52      0.98      0.68       375\n     Class 1       0.90      0.15      0.25       404\n\n    accuracy                           0.55       779\n   macro avg       0.71      0.56      0.47       779\nweighted avg       0.71      0.55      0.46       779\n",
+        "confusion_matrix": [
+            [
+                368,
+                7
+            ],
+            [
+                344,
+                60
+            ]
+        ]
+    },
+    {
+        "round": 3,
+        "metrics": {
+            "loss": 0.5618054866790771,
+            "accuracy": 0.7021822929382324,
+            "auc": 0.7851287128712872
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.68      0.71      0.70       375\n     Class 1       0.72      0.70      0.71       404\n\n    accuracy                           0.70       779\n   macro avg       0.70      0.70      0.70       779\nweighted avg       0.70      0.70      0.70       779\n",
+        "confusion_matrix": [
+            [
+                265,
+                110
+            ],
+            [
+                122,
+                282
+            ]
+        ]
+    },
+    {
+        "round": 4,
+        "metrics": {
+            "loss": 0.5418949127197266,
+            "accuracy": 0.7188703417778015,
+            "auc": 0.8274521452145215
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.80      0.55      0.65       375\n     Class 1       0.68      0.88      0.76       404\n\n    accuracy                           0.72       779\n   macro avg       0.74      0.71      0.71       779\nweighted avg       0.74      0.72      0.71       779\n",
+        "confusion_matrix": [
+            [
+                206,
+                169
+            ],
+            [
+                50,
+                354
+            ]
+        ]
+    },
+    {
+        "round": 5,
+        "metrics": {
+            "loss": 0.536597728729248,
+            "accuracy": 0.740693211555481,
+            "auc": 0.8375577557755776
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.83      0.58      0.68       375\n     Class 1       0.69      0.89      0.78       404\n\n    accuracy                           0.74       779\n   macro avg       0.76      0.73      0.73       779\nweighted avg       0.76      0.74      0.73       779\n",
+        "confusion_matrix": [
+            [
+                216,
+                159
+            ],
+            [
+                43,
+                361
+            ]
+        ]
+    },
+    {
+        "round": 6,
+        "metrics": {
+            "loss": 0.48862800002098083,
+            "accuracy": 0.7663671374320984,
+            "auc": 0.8481848184818481
+        },
+        "report": "              precision    recall  f1-score   support\n\n     Class 0       0.77      0.73      0.75       375\n     Class 1       0.76      0.80      0.78       404\n\n    accuracy                           0.77       779\n   macro avg       0.77      0.77      0.77       779\nweighted avg       0.77      0.77      0.77       779\n",
+        "confusion_matrix": [
+            [
+                275,
+                100
+            ],
+            [
+                82,
+                322
+            ]
+        ]
+    }
+]

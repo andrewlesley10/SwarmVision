@@ -1,0 +1,4 @@
+# eth-brownie pins wrapt==1.16.0 while tensorflow 2.15 declares wrapt<1.15.
+# TensorFlow works with 1.16.0, so the install forces it:
+#   uv pip install -r requirements.txt --override requirements-overrides.txt
+wrapt==1.16.0

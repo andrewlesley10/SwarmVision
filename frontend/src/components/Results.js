@@ -1,0 +1,163 @@
+import React, { useState } from 'react';
+import LineChart from './LineChart';
+import { decimal, percent, positiveRecall } from '../format';
+
+// Categorical slots 1 and 2 of the chart palette; the values follow the theme.
+const BLUE = 'var(--series-1)';
+const ORANGE = 'var(--series-2)';
+const CLASSES = ['Normal', 'OSCC'];
+
+function Tile({ label, value, hint }) {
+  return (
+    <div className="tile">
+      <span className="tile-label">{label}</span>
+      <span className="tile-value">{value}</span>
+      <span className="tile-hint">{hint}</span>
+    </div>
+  );
+}
+
+function ConfusionMatrix({ matrix }) {
+  if (!Array.isArray(matrix) || matrix.length !== 2) return <p className="muted">No confusion matrix.</p>;
+  const largest = Math.max(...matrix.flat(), 1);
+  return (
+    <div className="confusion">
+      <h4>Confusion matrix</h4>
+      <table>
+        <thead>
+          <tr>
+            <td />
+            {CLASSES.map((name) => (
+              <th key={name} scope="col">
+                Predicted {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {matrix.map((row, i) => (
+            <tr key={CLASSES[i]}>
+              <th scope="row">Actual {CLASSES[i]}</th>
+              {row.map((count, j) => {
+                const strength = count / largest;
+                return (
+                  <td
+                    key={CLASSES[j]}
+                    className={`cell ${strength > 0.55 ? 'cell-strong' : ''}`}
+                    style={{
+                      background: `color-mix(in srgb, var(--series-1) ${Math.round(10 + strength * 80)}%, var(--surface))`,
+                    }}
+                    title={`${count} ${CLASSES[i]} images predicted as ${CLASSES[j]}`}
+                  >
+                    {count}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Results({ reports }) {
+  const [expanded, setExpanded] = useState(null);
+
+  if (!reports.length) {
+    return (
+      <section className="card">
+        <h2>Training results</h2>
+        <p className="empty">Results appear here after the first round is aggregated.</p>
+      </section>
+    );
+  }
+
+  const latest = reports[reports.length - 1];
+  const rounds = reports.map((report) => report.round);
+  const losses = reports.map((report) => report.metrics.loss);
+
+  return (
+    <div className="stack">
+      <section className="tiles">
+        <Tile label="Accuracy" value={percent(latest.metrics.accuracy)} hint={`Round ${latest.round}, pooled test set`} />
+        <Tile label="AUC" value={decimal(latest.metrics.auc)} hint="1.0 is perfect, 0.5 is guessing" />
+        <Tile label="OSCC recall" value={percent(positiveRecall(latest.confusion_matrix))} hint="Cancer cases detected" />
+        <Tile label="Loss" value={decimal(latest.metrics.loss)} hint="Lower is better" />
+      </section>
+
+      <section className="card charts">
+        <LineChart
+          title="Accuracy and AUC"
+          rounds={rounds}
+          domain={[0, 1]}
+          format={(value) => value.toFixed(2)}
+          series={[
+            { name: 'Accuracy', color: BLUE, values: reports.map((report) => report.metrics.accuracy) },
+            { name: 'AUC', color: ORANGE, values: reports.map((report) => report.metrics.auc) },
+          ]}
+        />
+        <LineChart
+          title="Loss"
+          rounds={rounds}
+          domain={[0, Math.max(1, Math.ceil(Math.max(...losses) * 10) / 10)]}
+          format={(value) => value.toFixed(2)}
+          series={[{ name: 'Loss', color: BLUE, values: losses }]}
+        />
+      </section>
+
+      <section className="card">
+        <h2>Rounds</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Loss</th>
+              <th>Accuracy</th>
+              <th>AUC</th>
+              <th>OSCC recall</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((report) => (
+              <React.Fragment key={report.round}>
+                <tr>
+                  <td>{report.round}</td>
+                  <td>{decimal(report.metrics.loss)}</td>
+                  <td>{percent(report.metrics.accuracy)}</td>
+                  <td>{decimal(report.metrics.auc)}</td>
+                  <td>{percent(positiveRecall(report.confusion_matrix))}</td>
+                  <td className="right">
+                    <button
+                      className="button button-ghost"
+                      aria-expanded={expanded === report.round}
+                      onClick={() => setExpanded(expanded === report.round ? null : report.round)}
+                    >
+                      {expanded === report.round ? 'Hide details' : 'Details'}
+                    </button>
+                  </td>
+                </tr>
+                {expanded === report.round && (
+                  <tr className="details">
+                    <td colSpan="6">
+                      <div className="details-grid">
+                        <div>
+                          <h4>Classification report</h4>
+                          <pre>{report.report}</pre>
+                        </div>
+                        <ConfusionMatrix matrix={report.confusion_matrix} />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+export default Results;
