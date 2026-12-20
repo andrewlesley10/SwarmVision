@@ -37,7 +37,7 @@ function Pipeline({ state, onError }) {
 
   // Load the stored configuration into the form once.
   useEffect(() => {
-    if (state && !form) setForm(state.config);
+    if (state && !form) setForm({ dataset_limit: 0, ...state.config });
   }, [state, form]);
 
   if (!state || !form) {
@@ -66,6 +66,7 @@ function Pipeline({ state, onError }) {
     form.mode !== state.config.mode ||
     form.split !== state.config.split ||
     Number(form.proximal_mu) !== state.config.proximal_mu ||
+    Number(form.dataset_limit) !== (state.config.dataset_limit ?? 0) ||
     Number(form.round_seconds) !== state.config.round_seconds ||
     Number(form.grace_seconds) !== state.config.grace_seconds;
   // While a run is live its own mode decides the steps; otherwise the saved configuration does.
@@ -103,6 +104,7 @@ function Pipeline({ state, onError }) {
       round_seconds: Number(form.round_seconds),
       split: form.split,
       proximal_mu: Number(form.proximal_mu),
+      dataset_limit: Number(form.dataset_limit),
     });
     setSaved(ok);
   };
@@ -171,6 +173,17 @@ function Pipeline({ state, onError }) {
               FedProx strength
               <input type="number" min="0" max="10" step="0.01" {...field('proximal_mu')} />
             </label>
+            <label
+              className="wide"
+              title="Cap on the number of training images, for a quick run. 0 uses all of them. Validation and test images are never capped."
+            >
+              Training images (0 = all)
+              {state.dataset_limit_env ? (
+                <input type="number" value={state.dataset_limit_env} disabled readOnly />
+              ) : (
+                <input type="number" min="0" step="1" {...field('dataset_limit')} />
+              )}
+            </label>
             {form.mode === 'swarm' && (
               <>
                 <label>
@@ -187,9 +200,23 @@ function Pipeline({ state, onError }) {
               {saved && !dirty ? 'Saved' : 'Save configuration'}
             </button>
           </form>
-          {state.dataset_limit && (
-            <p className="note">Sample mode: the dataset is capped at {state.dataset_limit} images.</p>
+          {state.dataset_limit_env ? (
+            <p className="note">
+              The cap is fixed at {state.dataset_limit_env} images by SWARMVISION_DATASET_LIMIT. Unset it and
+              restart the API to choose here.
+            </p>
+          ) : (
+            form.mode === 'swarm' &&
+            Number(form.dataset_limit) === 0 && (
+              <p className="note note-warn">
+                Three nodes train at once in swarm mode. On a machine with 8 GB of memory, cap the training
+                images (for example 240).
+              </p>
+            )
           )}
+          {state.dataset_limit && running ? (
+            <p className="note">Sample mode: this run uses {state.dataset_limit} training images.</p>
+          ) : null}
         </Step>
 
         <Step

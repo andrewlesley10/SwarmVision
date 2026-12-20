@@ -88,7 +88,7 @@ def create_hospitals(split=None):
     split = split or settings.read_run_config()["split"]
     if split not in settings.DATA_SPLITS:
         raise ValueError(f"Unknown split '{split}'. Choose from {settings.DATA_SPLITS}.")
-    pools = limit_training_pool(scan_dataset(), settings.DATASET_LIMIT)
+    pools = limit_training_pool(scan_dataset(), settings.dataset_limit())
     train_shares = settings.SKEWED_TRAIN_SHARES if split == "skewed" else None
     return split_between_hospitals(pools, train_shares=train_shares)
 

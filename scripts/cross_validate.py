@@ -76,7 +76,7 @@ def main():
     run_config = settings.read_run_config()
     epochs = int(run_config["rounds"]) * int(run_config["epochs"])
 
-    samples = original_images(settings.DATASET_LIMIT)
+    samples = original_images(settings.dataset_limit(run_config))
     folds = stratified_folds(samples, fold_count)
     print(f"Cross-validation: {len(samples)} original images, {fold_count} folds, up to {epochs} epochs each")
 

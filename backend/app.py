@@ -224,7 +224,9 @@ def build_state():
         "config": config,
         "run_config": run_config,
         "strategies": sorted(STRATEGIES),
-        "dataset_limit": settings.DATASET_LIMIT,
+        "dataset_limit": settings.dataset_limit(run_config),
+        # Set when SWARMVISION_DATASET_LIMIT fixes the cap, so the form cannot change it.
+        "dataset_limit_env": settings.ENV_DATASET_LIMIT,
         "services": {"chain": monitor.check_chain(), "ipfs": monitor.check_ipfs()},
         "contract": {
             "address": simulation["contract"]["address"] if simulation else None,
@@ -296,6 +298,14 @@ def configure():
         return refuse("The round time limit must be longer than the waiting time, or 0 for none.", 400)
     if not 0 <= proximal_mu <= 10:
         return refuse("The FedProx strength must be between 0 and 10.", 400)
+    try:
+        dataset_limit = int(body.get("dataset_limit", stored["dataset_limit"]) or 0)
+    except (TypeError, ValueError):
+        return refuse("The number of training images must be a whole number.", 400)
+    if dataset_limit != 0 and dataset_limit < settings.MIN_DATASET_LIMIT:
+        return refuse(
+            f"Use at least {settings.MIN_DATASET_LIMIT} training images, or 0 for all of them.", 400
+        )
     saved = settings.write_run_config(
         {
             "rounds": rounds,
@@ -306,6 +316,7 @@ def configure():
             "round_seconds": round_seconds,
             "split": split,
             "proximal_mu": proximal_mu,
+            "dataset_limit": dataset_limit,
         }
     )
     return jsonify({"status": "success", "config": saved})

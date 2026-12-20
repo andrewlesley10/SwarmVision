@@ -47,8 +47,11 @@ HOSPITAL_SPLIT = {"Alpha": 0.5, "Beta": 0.3, "Gamma": 0.2}
 # Validation and test images are always shared out evenly.
 DATA_SPLITS = ("even", "skewed")
 SKEWED_TRAIN_SHARES = {0: (0.70, 0.20, 0.10), 1: (0.30, 0.35, 0.35)}
-# Optional cap on the number of training images, for quick smoke runs.
-DATASET_LIMIT = int(os.environ.get("SWARMVISION_DATASET_LIMIT", 0)) or None
+# Optional cap on the number of training images, for quick smoke runs. When this
+# variable is set it overrides `dataset_limit` in the run configuration.
+ENV_DATASET_LIMIT = int(os.environ.get("SWARMVISION_DATASET_LIMIT", 0)) or None
+# The smallest cap that still leaves every hospital a few images of each class.
+MIN_DATASET_LIMIT = 30
 
 # ------------------------------------------------------------------ model
 HEIGHT = 224
@@ -85,6 +88,8 @@ DEFAULT_RUN_CONFIG = {
     "split": "even",
     # FedProx: strength of the pull towards the global model during local training (0 = off).
     "proximal_mu": 0.0,
+    # Cap on the number of training images, for quick runs (0 = all images).
+    "dataset_limit": 0,
 }
 
 
@@ -95,6 +100,18 @@ def read_run_config():
         with open(CONFIG_PATH) as f:
             config.update(json.load(f))
     return config
+
+
+def dataset_limit(config=None):
+    """The cap on training images, or None for all of them.
+
+    SWARMVISION_DATASET_LIMIT wins when it is set; otherwise `dataset_limit`
+    from `config` (default: the stored run configuration) is used.
+    """
+    if ENV_DATASET_LIMIT:
+        return ENV_DATASET_LIMIT
+    config = read_run_config() if config is None else config
+    return int(config.get("dataset_limit") or 0) or None
 
 
 def write_run_config(updates):

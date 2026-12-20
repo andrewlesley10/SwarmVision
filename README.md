@@ -170,6 +170,7 @@ The run is configured in `config/fl_config.json`. Every key except `rounds`, `ep
 | `grace_seconds` | default 120 | swarm: how long a silent hospital is waited for |
 | `round_seconds` | default 7200 | swarm: longest a round stays open; 0 for no limit |
 | `encrypt_weights` | `true` (default) | swarm: encrypt the weights on IPFS |
+| `dataset_limit` | 0 (default), or 30 and above | cap on the training images, for a quick run; 0 uses all of them |
 
 All of these except `encrypt_weights` can also be set in the dashboard's Configure step. Per-round results are written to `runtime/all_rounds.json`. Run `make setup` again before each new run, because a contract serves one run.
 
@@ -212,7 +213,9 @@ make compare                # every saved run and the centralised baseline, side
 
 To compare federated settings, run the system once per setting from the dashboard (for example `fedavg`, `fedavg` with FedProx, `median`, each on the even and the skewed split, in manager and in swarm mode), then `make compare`.
 
-For a quick check on a small sample, cap the training images in every command:
+For a quick check on a small sample, cap the training images: set `"dataset_limit": 240` in `config/fl_config.json`, or fill in **Training images** in the dashboard's Configure step. The cap is applied when the data is split, so it takes effect at the next `make setup`.
+
+The environment variable `SWARMVISION_DATASET_LIMIT` does the same and overrides the configuration when it is set:
 
 ```bash
 export SWARMVISION_DATASET_LIMIT=240

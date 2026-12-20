@@ -95,3 +95,16 @@ def test_skewed_split_gives_hospitals_different_class_mixes(dataset_root):
     assert sorted(used) == sorted(pools["train"])
     for name in hospitals:
         assert normal_share(name, "test") == 0.5
+
+
+def test_dataset_limit_comes_from_the_run_configuration(monkeypatch):
+    monkeypatch.setattr(settings, "ENV_DATASET_LIMIT", None)
+    assert settings.dataset_limit({"dataset_limit": 240}) == 240
+    assert settings.dataset_limit({"dataset_limit": 0}) is None
+    assert settings.dataset_limit({}) is None
+
+
+def test_environment_variable_overrides_the_configured_limit(monkeypatch):
+    monkeypatch.setattr(settings, "ENV_DATASET_LIMIT", 480)
+    assert settings.dataset_limit({"dataset_limit": 240}) == 480
+    assert settings.dataset_limit({"dataset_limit": 0}) == 480
