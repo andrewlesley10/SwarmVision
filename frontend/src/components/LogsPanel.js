@@ -2,14 +2,23 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLogs } from '../hooks';
 import { clockTime } from '../format';
 
-const SOURCES = [
+const MANAGER_SOURCES = [
   { id: 'collaborator', label: 'Hospitals' },
   { id: 'manager', label: 'Coordinator' },
   { id: 'setup', label: 'Network setup' },
 ];
 
-function LogsPanel({ basePath = '/api/logs' }) {
-  const [source, setSource] = useState('collaborator');
+// Swarm mode has one log per hospital node and no coordinator.
+const swarmSources = (state) => [
+  ...state.hospitals.map((hospital) => ({ id: `node-${hospital.name}`, label: hospital.name })),
+  { id: 'setup', label: 'Network setup' },
+];
+
+function LogsPanel({ basePath = '/api/logs', state }) {
+  const swarm = state?.mode === 'swarm';
+  const SOURCES = useMemo(() => (swarm ? swarmSources(state) : MANAGER_SOURCES), [swarm, state?.hospitals.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [chosen, setSource] = useState(null);
+  const source = SOURCES.some((item) => item.id === chosen) ? chosen : SOURCES[0].id;
   const [showChain, setShowChain] = useState(false);
   const [follow, setFollow] = useState(true);
   const [query, setQuery] = useState('');

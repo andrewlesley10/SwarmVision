@@ -1,37 +1,45 @@
 import React, { useEffect, useState } from 'react';
 
-const NODES = {
+const HOSPITAL_NODES = {
   alpha: { x: 95, y: 70, title: 'Hospital Alpha', subtitle: 'local images' },
   beta: { x: 95, y: 190, title: 'Hospital Beta', subtitle: 'local images' },
   gamma: { x: 95, y: 310, title: 'Hospital Gamma', subtitle: 'local images' },
+};
+const MANAGER_NODES = {
+  ...HOSPITAL_NODES,
   contract: { x: 380, y: 80, title: 'Smart contract', subtitle: 'round state, hashes' },
   ipfs: { x: 380, y: 300, title: 'IPFS', subtitle: 'model weights' },
   manager: { x: 665, y: 190, title: 'Manager', subtitle: 'aggregates weights' },
+};
+// Swarm learning has no manager: the hospitals deal with the contract and IPFS only.
+const SWARM_NODES = {
+  alpha: { ...HOSPITAL_NODES.alpha, subtitle: 'trains, merges, votes' },
+  beta: { ...HOSPITAL_NODES.beta, subtitle: 'trains, merges, votes' },
+  gamma: { ...HOSPITAL_NODES.gamma, subtitle: 'trains, merges, votes' },
+  contract: { x: 560, y: 100, title: 'Swarm contract', subtitle: 'quorum, votes, no owner' },
+  ipfs: { x: 560, y: 280, title: 'IPFS', subtitle: 'encrypted weights' },
 };
 const HOSPITALS = ['alpha', 'beta', 'gamma'];
 const HALF_WIDTH = 75;
 
 // Point on the left or right edge of a node, facing the other node.
-function anchor(from, to) {
-  const node = NODES[from];
-  const side = NODES[to].x > node.x ? 1 : -1;
+function anchor(nodes, from, to) {
+  const node = nodes[from];
+  const side = nodes[to].x > node.x ? 1 : -1;
   return [node.x + side * HALF_WIDTH, node.y];
 }
 
-const EDGES = [
-  ...HOSPITALS.flatMap((name) => [
-    [name, 'contract'],
-    [name, 'ipfs'],
-  ]),
-  ['manager', 'contract'],
-  ['manager', 'ipfs'],
-];
+const HOSPITAL_EDGES = HOSPITALS.flatMap((name) => [
+  [name, 'contract'],
+  [name, 'ipfs'],
+]);
+const MANAGER_EDGES = [...HOSPITAL_EDGES, ['manager', 'contract'], ['manager', 'ipfs']];
 
 const toAll = (from, kind) => HOSPITALS.map((name) => ({ from, to: name, kind }));
 const fromAll = (to, kind) => HOSPITALS.map((name) => ({ from: name, to, kind }));
 
 // kind "chain" = a transaction or event on the blockchain, "weights" = a file moving off chain.
-const STEPS = [
+const MANAGER_STEPS = [
   {
     title: 'Publish the model',
     text: 'The manager stores the model architecture on the contract and opens the round. Every hospital reads it from the chain.',
@@ -82,13 +90,63 @@ const STEPS = [
   },
 ];
 
+const SWARM_STEPS = [
+  {
+    title: 'Train locally',
+    text: 'Every hospital trains on its own images at the same time. While training, each one sends the contract a heartbeat so that it is not mistaken for a hospital that has dropped out.',
+    flows: fromAll('contract', 'chain'),
+    active: HOSPITALS,
+  },
+  {
+    title: 'Store the weights on IPFS',
+    text: 'Each hospital encrypts its trained weights with the key the hospitals share and uploads them to IPFS.',
+    flows: fromAll('ipfs', 'weights'),
+    active: [...HOSPITALS, 'ipfs'],
+  },
+  {
+    title: 'Record the hash on chain',
+    text: 'Each hospital sends the hash of its weights to the contract. No account has more rights than another.',
+    flows: fromAll('contract', 'chain'),
+    active: [...HOSPITALS, 'contract'],
+  },
+  {
+    title: 'Quorum reached',
+    text: 'The contract moves on when all three have submitted, or when two have and the third stayed silent. One hospital alone is never enough.',
+    flows: toAll('contract', 'chain'),
+    active: ['contract'],
+  },
+  {
+    title: 'Merge',
+    text: 'Every hospital downloads the accepted weights and merges them itself, in the same order, so each one arrives at the same model.',
+    flows: toAll('ipfs', 'weights'),
+    active: [...HOSPITALS, 'ipfs'],
+  },
+  {
+    title: 'Vote',
+    text: 'Each hospital uploads its merged model and records its hash on the contract as a vote. Identical merges give identical hashes.',
+    flows: [...fromAll('ipfs', 'weights'), ...fromAll('contract', 'chain')],
+    active: [...HOSPITALS, 'contract'],
+  },
+  {
+    title: 'Finalise',
+    text: 'When two votes name the same hash, the contract stores it as the global model and opens the next round. A wrong merge is outvoted.',
+    flows: toAll('contract', 'chain'),
+    active: ['contract', ...HOSPITALS],
+  },
+];
+
+const SCENES = {
+  manager: { label: 'Manager coordinates', nodes: MANAGER_NODES, edges: MANAGER_EDGES, steps: MANAGER_STEPS },
+  swarm: { label: 'Swarm learning', nodes: SWARM_NODES, edges: HOSPITAL_EDGES, steps: SWARM_STEPS },
+};
+
 const STEP_SECONDS = 4;
 const PACKET_TRIPS = 2; // how many times a packet crosses its edge during one step
 
 // A packet drawn part-way along its edge. `progress` is the step's progress, 0 to 1.
-function Packet({ flow, progress }) {
-  const [x1, y1] = anchor(flow.from, flow.to);
-  const [x2, y2] = anchor(flow.to, flow.from);
+function Packet({ nodes, flow, progress }) {
+  const [x1, y1] = anchor(nodes, flow.from, flow.to);
+  const [x2, y2] = anchor(nodes, flow.to, flow.from);
   const along = (progress * PACKET_TRIPS) % 1;
   const x = x1 + (x2 - x1) * along;
   const y = y1 + (y2 - y1) * along;
@@ -133,6 +191,12 @@ function RoundAnimation() {
   // `progress` runs from 0 to 1 within the current step.
   const [position, setPosition] = useState({ step: 0, progress: 0, round: 1 });
   const [playing, setPlaying] = useState(!reducedMotion);
+  const [mode, setMode] = useState('manager');
+  const { nodes: NODES, edges: EDGES, steps: STEPS } = SCENES[mode];
+  const chooseMode = (next) => {
+    setMode(next);
+    setPosition({ step: 0, progress: 0, round: 1 });
+  };
 
   // Advance by real elapsed time, so the pace holds even if the browser slows its timers.
   useEffect(() => {
@@ -152,7 +216,7 @@ function RoundAnimation() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, STEPS]);
 
   const { step, progress, round } = position;
   const current = STEPS[step];
@@ -167,6 +231,19 @@ function RoundAnimation() {
 
   return (
     <div className="round">
+      <div className="segmented round-mode" role="tablist" aria-label="Mode shown">
+        {Object.entries(SCENES).map(([id, scene]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={mode === id}
+            className={mode === id ? 'active' : ''}
+            onClick={() => chooseMode(id)}
+          >
+            {scene.label}
+          </button>
+        ))}
+      </div>
       <ol className="round-track" aria-label="Steps of a round">
         {STEPS.map((item, index) => {
           const fill = index < step ? 1 : index === step ? progress : 0;
@@ -193,8 +270,8 @@ function RoundAnimation() {
             aria-label={`Step ${step + 1}: ${current.title}. ${current.text}`}
           >
             {EDGES.map((edge) => {
-              const [x1, y1] = anchor(edge[0], edge[1]);
-              const [x2, y2] = anchor(edge[1], edge[0]);
+              const [x1, y1] = anchor(NODES, edge[0], edge[1]);
+              const [x2, y2] = anchor(NODES, edge[1], edge[0]);
               const flow = flowOn(edge);
               return (
                 <line
@@ -209,7 +286,7 @@ function RoundAnimation() {
             })}
             {!reducedMotion &&
               current.flows.map((flow) => (
-                <Packet key={`${flow.from}-${flow.to}`} flow={flow} progress={progress} />
+                <Packet key={`${flow.from}-${flow.to}`} nodes={NODES} flow={flow} progress={progress} />
               ))}
             {Object.entries(NODES).map(([name, node]) => (
               <g key={name} className={`node ${current.active.includes(name) ? 'node-active' : ''}`}>

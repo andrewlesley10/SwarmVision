@@ -302,3 +302,12 @@ input:disabled, select:disabled { opacity: 0.5; }
 .back { display: inline-block; color: var(--accent-text); text-decoration: none; font-weight: 550; margin-bottom: 10px; }
 .facts-wide { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .button-ghost { white-space: nowrap; }
+
+.node-control { margin-top: 12px; display: grid; gap: 6px; justify-items: start; }
+.modes { margin-top: 4px; }
+.steps-title { margin: 22px 0 10px; font-size: 14px; }
+.swarm-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.swarm-steps li { padding-left: 4px; }
+.swarm-steps strong { display: inline-block; min-width: 84px; }
+.swarm-steps span { color: var(--text-2); }
+.round-mode { margin-bottom: 14px; width: fit-content; }

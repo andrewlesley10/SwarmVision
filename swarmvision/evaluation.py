@@ -21,25 +21,29 @@ def oscc_score(probabilities):
     )
 
 
-def summarise_predictions(y_true, y_pred):
-    """Metrics that stay meaningful when one class is much larger than the other.
-
-    Returns (metrics, confusion matrix as [[tn, fp], [fn, tp]]).
-    """
-    matrix = confusion_matrix(y_true, y_pred, labels=[0, 1])
+def metrics_from_matrix(matrix):
+    """Metrics from a [[tn, fp], [fn, tp]] confusion matrix."""
     (tn, fp), (fn, tp) = matrix
     specificity = tn / (tn + fp) if tn + fp else 0.0  # Normal images recognised
     sensitivity = tp / (tp + fn) if tp + fn else 0.0  # OSCC images recognised
     precision = tp / (tp + fp) if tp + fp else 0.0
     f1 = 2 * precision * sensitivity / (precision + sensitivity) if precision + sensitivity else 0.0
-    metrics = {
-        "accuracy": float((tn + tp) / max(matrix.sum(), 1)),
+    return {
+        "accuracy": float((tn + tp) / max(tn + fp + fn + tp, 1)),
         "balanced_accuracy": float((sensitivity + specificity) / 2),
         "sensitivity": float(sensitivity),
         "specificity": float(specificity),
         "f1": float(f1),
     }
-    return metrics, matrix.tolist()
+
+
+def summarise_predictions(y_true, y_pred):
+    """Metrics that stay meaningful when one class is much larger than the other.
+
+    Returns (metrics, confusion matrix as [[tn, fp], [fn, tp]]).
+    """
+    matrix = confusion_matrix(y_true, y_pred, labels=[0, 1]).tolist()
+    return metrics_from_matrix(matrix), matrix
 
 
 def best_threshold(y_true, scores):
@@ -123,6 +127,62 @@ def format_round(report):
         )
     lines += ["Classification Report:", report["report"]]
     return "\n".join(lines)
+
+
+def _add_matrices(matrices):
+    return [[sum(m[i][j] for m in matrices) for j in range(2)] for i in range(2)]
+
+
+def combine_node_reports(reports_by_node):
+    """Swarm mode: one report per round from the hospitals' own reports.
+
+    Nobody pools the test images. Each hospital shares only its counts and scores:
+    the confusion matrices are added up, and loss and AUC are averaged, weighted by
+    the number of test images. A hospital that missed a round is left out of it.
+    """
+    rounds = sorted({report["round"] for reports in reports_by_node.values() for report in reports})
+    combined = []
+    for round_number in rounds:
+        nodes = {
+            name: report
+            for name, reports in reports_by_node.items()
+            for report in reports
+            if report["round"] == round_number
+        }
+        sizes = {name: sum(map(sum, report["confusion_matrix"])) for name, report in nodes.items()}
+        total = max(sum(sizes.values()), 1)
+
+        def weighted(key):
+            return float(sum(nodes[name]["metrics"][key] * sizes[name] for name in nodes) / total)
+
+        matrix = _add_matrices([report["confusion_matrix"] for report in nodes.values()])
+        lines = [f"{'hospital':<10}{'images':>8}{'accuracy':>10}{'bal. acc.':>11}{'AUC':>8}"]
+        for name, report in nodes.items():
+            metrics = report["metrics"]
+            lines.append(
+                f"{name:<10}{sizes[name]:>8}{metrics['accuracy']:>10.2f}"
+                f"{metrics['balanced_accuracy']:>11.2f}{metrics['auc']:>8.2f}"
+            )
+        entry = {
+            "round": round_number,
+            "metrics": {"loss": weighted("loss"), **metrics_from_matrix(matrix), "auc": weighted("auc")},
+            "report": "\n".join(lines),
+            "confusion_matrix": matrix,
+            "nodes": {
+                name: {"metrics": report["metrics"], "confusion_matrix": report["confusion_matrix"]}
+                for name, report in nodes.items()
+            },
+        }
+        tuned = [report["tuned"] for report in nodes.values() if report.get("tuned")]
+        if len(tuned) == len(nodes):
+            tuned_matrix = _add_matrices([item["confusion_matrix"] for item in tuned])
+            entry["tuned"] = {
+                "threshold": None,  # every hospital tunes its own
+                "metrics": metrics_from_matrix(tuned_matrix),
+                "confusion_matrix": tuned_matrix,
+            }
+        combined.append(entry)
+    return combined
 
 
 def save_round_reports(reports, path=None):

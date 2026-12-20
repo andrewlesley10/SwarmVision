@@ -17,11 +17,18 @@ CONFIG_PATH = Path(os.environ.get("SWARMVISION_CONFIG", PROJECT_ROOT / "config" 
 RUNTIME_DIR = Path(os.environ.get("SWARMVISION_RUNTIME_DIR", PROJECT_ROOT / "runtime"))
 SIMULATION_STATE_PATH = RUNTIME_DIR / "simulation.json"
 ROUND_REPORTS_PATH = RUNTIME_DIR / "all_rounds.json"
-RUNS_DIR = PROJECT_ROOT / "runs"  # archive of finished runs
+NODE_REPORTS_DIR = RUNTIME_DIR / "nodes"  # swarm mode: one report file per hospital
+KEYS_DIR = RUNTIME_DIR / "keys"  # swarm mode: each hospital's copy of the weights key
+RUNS_DIR = Path(os.environ.get("SWARMVISION_RUNS_DIR", PROJECT_ROOT / "runs"))  # archive of finished runs
 
 # ------------------------------------------------------------- blockchain
 NETWORK = os.environ.get("SWARMVISION_NETWORK", "fl-local")
-LOCAL_NETWORKS = ("development", "fl-local")
+LOCAL_NETWORKS = ("development", "fl-local", "fl-docker")
+# Where the chain and IPFS are reached. The defaults suit `make chain` and `make ipfs`;
+# Docker Compose points them at its own services.
+CHAIN_URL = os.environ.get("SWARMVISION_CHAIN_URL", "http://127.0.0.1:7545")
+IPFS_API_URL = os.environ.get("SWARMVISION_IPFS_API_URL", "http://127.0.0.1:5001")
+IPFS_MULTIADDR = os.environ.get("SWARMVISION_IPFS_MULTIADDR")  # e.g. /dns/ipfs/tcp/5001/http
 EVENT_TIMEOUT_SECONDS = 25000
 EVENT_POLL_SECONDS = 1.0
 
@@ -35,6 +42,11 @@ LABELS = ("Normal", "OSCC")  # index 0 = negative, index 1 = positive (cancer)
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png")
 # Share of every on-disk split (train, val, test) that each hospital receives.
 HOSPITAL_SPLIT = {"Alpha": 0.5, "Beta": 0.3, "Gamma": 0.2}
+# "skewed" split: share of each class's training images per hospital, in the order
+# of HOSPITAL_SPLIT. Alpha sees mostly Normal tissue and Gamma mostly OSCC.
+# Validation and test images are always shared out evenly.
+DATA_SPLITS = ("even", "skewed")
+SKEWED_TRAIN_SHARES = {0: (0.70, 0.20, 0.10), 1: (0.30, 0.35, 0.35)}
 # Optional cap on the number of training images, for quick smoke runs.
 DATASET_LIMIT = int(os.environ.get("SWARMVISION_DATASET_LIMIT", 0)) or None
 
@@ -46,6 +58,8 @@ NUM_CLASSES = len(LABELS)
 BATCH_SIZE = 32
 # Print the running training metrics every this many steps (0 turns it off).
 LOG_EVERY_STEPS = int(os.environ.get("SWARMVISION_LOG_EVERY_STEPS", "10"))
+# Swarm mode: a training hospital tells the contract it is alive this often.
+HEARTBEAT_SECONDS = int(os.environ.get("SWARMVISION_HEARTBEAT_SECONDS", "30"))
 COMPILE_INFO = {
     "loss": "BinaryCrossentropy",
     "optimizer": "Adam",
@@ -53,7 +67,25 @@ COMPILE_INFO = {
 }
 
 # ------------------------------------------------------------- run config
-DEFAULT_RUN_CONFIG = {"rounds": 3, "epochs": 5, "aggregation": "fedavg"}
+# mode "manager": a manager process aggregates. mode "swarm": the hospitals are equal
+# peers, merge the weights themselves and vote on the result (no manager).
+MODES = ("manager", "swarm")
+DEFAULT_RUN_CONFIG = {
+    "rounds": 3,
+    "epochs": 5,
+    "aggregation": "fedavg",
+    "mode": "manager",
+    # Swarm mode: how long a silent hospital is waited for once a majority has submitted.
+    "grace_seconds": 120,
+    # Swarm mode: longest a round stays open for submissions, whatever the heartbeats say.
+    "round_seconds": 7200,
+    # Swarm mode: encrypt the weights stored on IPFS with a key only the hospitals hold.
+    "encrypt_weights": True,
+    # "even": every hospital gets the same class mix. "skewed": the mixes differ.
+    "split": "even",
+    # FedProx: strength of the pull towards the global model during local training (0 = off).
+    "proximal_mu": 0.0,
+}
 
 
 def read_run_config():

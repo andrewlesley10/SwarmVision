@@ -78,3 +78,20 @@ def test_hospital_survives_a_save_and_load():
     hospital = Hospital("Alpha", {"train": [("train/OSCC/a.jpg", 1)], "val": [], "test": []}, "0xabc")
     restored = Hospital.from_dict("Alpha", hospital.to_dict())
     assert restored == hospital
+
+
+def test_skewed_split_gives_hospitals_different_class_mixes(dataset_root):
+    pools = scan_dataset(dataset_root)
+    hospitals = split_between_hospitals(pools, train_shares=settings.SKEWED_TRAIN_SHARES)
+
+    def normal_share(name, split):
+        labels = [label for _, label in hospitals[name].dataset[split]]
+        return labels.count(0) / len(labels)
+
+    assert normal_share("Alpha", "train") > 0.6
+    assert normal_share("Gamma", "train") < 0.3
+    # Every image is still used exactly once, and the test sets stay evenly mixed.
+    used = [s for h in hospitals.values() for s in h.dataset["train"]]
+    assert sorted(used) == sorted(pools["train"])
+    for name in hospitals:
+        assert normal_share(name, "test") == 0.5

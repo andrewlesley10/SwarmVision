@@ -1,0 +1,68 @@
+# Swarm learning with every hospital in its own container.
+#
+#   docker compose up --build
+#
+# Starts a local chain, IPFS, a one-off setup job, and one node per hospital.
+# Stop a hospital with `docker compose stop gamma` and the other two carry on;
+# `docker compose start gamma` makes it rejoin.
+#
+# Not included: the dashboard. Follow the run with `docker compose logs -f`.
+
+x-swarmvision: &swarmvision
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  environment: &environment
+    SWARMVISION_NETWORK: fl-docker
+    SWARMVISION_CHAIN_URL: http://ganache:7545
+    SWARMVISION_IPFS_API_URL: http://ipfs:5001
+    SWARMVISION_IPFS_MULTIADDR: /dns/ipfs/tcp/5001/http
+    SWARMVISION_CONFIG: /app/config/docker.json
+    # Sample size. Remove this line to train on every image (needs far more than 8 GB).
+    SWARMVISION_DATASET_LIMIT: "480"
+  volumes:
+    - ./data:/app/data:ro
+    - ./config:/app/config:ro
+    - runtime:/app/runtime
+    - build:/app/build
+
+services:
+  ganache:
+    image: trufflesuite/ganache:v7.9.2
+    command: >
+      --server.host 0.0.0.0 --server.port 7545
+      --chain.networkId 5777 --chain.chainId 5777
+      --wallet.totalAccounts 10 --miner.blockGasLimit 30000000
+
+  ipfs:
+    image: ipfs/go-ipfs:v0.7.0
+
+  setup:
+    <<: *swarmvision
+    command: python -m scripts.setup
+    depends_on: [ganache, ipfs]
+
+  alpha:
+    <<: *swarmvision
+    command: python -m scripts.node Alpha
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  beta:
+    <<: *swarmvision
+    command: python -m scripts.node Beta
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  gamma:
+    <<: *swarmvision
+    command: python -m scripts.node Gamma
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  runtime:
+  build:

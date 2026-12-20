@@ -12,7 +12,7 @@ const TABS = [
 ];
 
 // The four views of one run. Used for the live run and for a saved one.
-function RunView({ state, reports, logsPath, auditPath }) {
+function RunView({ state, reports, logsPath, auditPath, live = false }) {
   const [tab, setTab] = useState('overview');
   return (
     <div className="content">
@@ -29,8 +29,8 @@ function RunView({ state, reports, logsPath, auditPath }) {
           </button>
         ))}
       </nav>
-      {tab === 'overview' && <Overview state={state} />}
-      {tab === 'logs' && <LogsPanel basePath={logsPath} />}
+      {tab === 'overview' && <Overview state={state} live={live} />}
+      {tab === 'logs' && <LogsPanel basePath={logsPath} state={state} />}
       {tab === 'results' && <Results reports={reports} />}
       {tab === 'audit' && <AuditTrail path={auditPath} />}
     </div>

@@ -14,6 +14,12 @@ def connect(network_name=settings.NETWORK):
 
     if _project is None:
         _project = project.load(str(settings.PROJECT_ROOT), name="SwarmVision")
+    # Read contract state straight from the chain every time. Brownie's request cache
+    # can return a view call's previous value for a while after another account's
+    # transaction, and the swarm nodes must not act on stale state.
+    from brownie._config import CONFIG
+
+    CONFIG.settings["eager_caching"] = False
     if not network.is_connected():
         network.connect(network_name)
     return _project
@@ -30,6 +36,10 @@ def get_manager_account():
 
 def load_contract(address):
     return connect().FederatedLearning.at(address)
+
+
+def load_swarm_contract(address):
+    return connect().SwarmLearning.at(address)
 
 
 class EventCursor:

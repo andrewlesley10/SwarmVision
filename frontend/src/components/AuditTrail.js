@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { usePolling } from '../hooks';
 import { clockTime, shortHash } from '../format';
 
 function AuditTrail({ path = '/api/audit' }) {
   const { data } = usePolling(path, 4000);
-  const entries = data?.entries || [];
+  const all = data?.entries || [];
+  const heartbeats = all.filter((entry) => entry.function === 'heartbeat').length;
+  const [showHeartbeats, setShowHeartbeats] = useState(false);
+  // Swarm nodes send a heartbeat every few seconds while training; hide them unless asked.
+  const entries = showHeartbeats ? all : all.filter((entry) => entry.function !== 'heartbeat');
 
   return (
     <section className="card">
@@ -16,6 +20,12 @@ function AuditTrail({ path = '/api/audit' }) {
         Every transaction sent to the contract, read back from the chain. Weights are stored on IPFS; the chain
         holds only their hash.
       </p>
+      {heartbeats > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={showHeartbeats} onChange={(event) => setShowHeartbeats(event.target.checked)} />
+          Show {heartbeats} heartbeats (a training hospital telling the contract it is still there)
+        </label>
+      )}
       {data?.error && <p className="note note-warn">{data.error}</p>}
       {entries.length ? (
         <div className="table-scroll">
@@ -37,7 +47,7 @@ function AuditTrail({ path = '/api/audit' }) {
                   <td>{entry.block}</td>
                   <td>{clockTime(entry.time)}</td>
                   <td>
-                    <span className={`actor ${entry.actor === 'Manager' ? 'actor-manager' : ''}`}>{entry.actor}</span>
+                    <span className={`actor ${['Manager', 'Deployer'].includes(entry.actor) ? 'actor-manager' : ''}`}>{entry.actor}</span>
                   </td>
                   <td className="mono">{entry.function}</td>
                   <td className="mono detail" title={entry.detail || ''}>

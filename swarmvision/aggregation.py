@@ -50,8 +50,20 @@ def similarity_weighted(hospitals_weights, per_layer=False):
     return aggregated
 
 
+def median(hospitals_weights):
+    """Value-by-value median: one hospital with extreme weights cannot move the result.
+
+    With two hospitals this is the same as the plain average.
+    """
+    return [
+        np.median(np.stack(layers), axis=0).astype(np.float32)
+        for layers in zip(*hospitals_weights.values())
+    ]
+
+
 STRATEGIES = {
     "fedavg": fedavg,
+    "median": median,
     "similarity": similarity_weighted,
     "similarity_per_layer": lambda weights: similarity_weighted(weights, per_layer=True),
 }

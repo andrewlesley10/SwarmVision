@@ -36,4 +36,30 @@ def test_similarity_equals_fedavg_for_identical_weights():
 
 def test_unknown_strategy_is_rejected():
     with pytest.raises(ValueError):
-        aggregate({"a": weights(1.0)}, "median")
+        aggregate({"a": weights(1.0)}, "no-such-strategy")
+
+
+def test_median_ignores_one_extreme_hospital():
+    from swarmvision.aggregation import aggregate
+
+    weights = {
+        "a": [np.array([1.0, 2.0], dtype=np.float32)],
+        "b": [np.array([1.2, 2.2], dtype=np.float32)],
+        "c": [np.array([900.0, -900.0], dtype=np.float32)],
+    }
+    merged = aggregate(weights, "median")
+    assert np.allclose(merged[0], [1.2, 2.0])
+    assert merged[0].dtype == np.float32
+
+
+def test_merge_is_identical_for_every_hospital():
+    """Swarm learning relies on this: the same inputs give the same bytes."""
+    from swarmvision.aggregation import STRATEGIES, aggregate
+    from swarmvision.serialization import encode_weights
+
+    rng = np.random.default_rng(0)
+    weights = {name: [rng.normal(size=(4, 3)).astype(np.float32)] for name in ("a", "b", "c")}
+    for strategy in STRATEGIES:
+        first = encode_weights(aggregate(dict(weights), strategy))
+        second = encode_weights(aggregate(dict(weights), strategy))
+        assert first == second

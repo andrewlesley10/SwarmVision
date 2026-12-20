@@ -55,3 +55,48 @@ def test_format_round_keeps_the_lines_the_dashboard_reads():
     assert text.startswith("Global Model Update Complete")
     assert "- Balanced accuracy: 1.0000" in text
     assert "Tuned threshold 0.400" in text
+
+
+def node_report(round_number, matrix, loss, auc):
+    from swarmvision.evaluation import metrics_from_matrix
+
+    return {
+        "round": round_number,
+        "metrics": {"loss": loss, "auc": auc, **metrics_from_matrix(matrix)},
+        "confusion_matrix": matrix,
+        "tuned": {"threshold": 0.4, "metrics": metrics_from_matrix(matrix), "confusion_matrix": matrix},
+    }
+
+
+def test_combined_swarm_report_adds_the_hospitals_counts():
+    from swarmvision.evaluation import combine_node_reports
+
+    combined = combine_node_reports(
+        {
+            "Alpha": [node_report(1, [[10, 5], [2, 45]], 0.4, 0.9)],
+            "Beta": [node_report(1, [[6, 3], [1, 27]], 0.6, 0.8)],
+        }
+    )
+    assert len(combined) == 1
+    report = combined[0]
+    assert report["confusion_matrix"] == [[16, 8], [3, 72]]
+    assert np.isclose(report["metrics"]["accuracy"], 88 / 99)
+    assert np.isclose(report["metrics"]["loss"], (0.4 * 62 + 0.6 * 37) / 99)
+    assert np.isclose(report["metrics"]["auc"], (0.9 * 62 + 0.8 * 37) / 99)
+    assert set(report["nodes"]) == {"Alpha", "Beta"}
+    assert report["tuned"]["threshold"] is None
+    assert report["tuned"]["confusion_matrix"] == [[16, 8], [3, 72]]
+
+
+def test_combined_swarm_report_leaves_out_a_hospital_that_missed_a_round():
+    from swarmvision.evaluation import combine_node_reports
+
+    combined = combine_node_reports(
+        {
+            "Alpha": [node_report(1, [[1, 0], [0, 1]], 0.5, 0.9), node_report(2, [[1, 0], [0, 1]], 0.4, 0.9)],
+            "Gamma": [node_report(1, [[1, 0], [0, 1]], 0.5, 0.9)],
+        }
+    )
+    assert [report["round"] for report in combined] == [1, 2]
+    assert set(combined[0]["nodes"]) == {"Alpha", "Gamma"}
+    assert set(combined[1]["nodes"]) == {"Alpha"}

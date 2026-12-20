@@ -62,7 +62,21 @@ function Pipeline({ state, onError }) {
   const dirty =
     Number(form.rounds) !== state.config.rounds ||
     Number(form.epochs) !== state.config.epochs ||
-    form.aggregation !== state.config.aggregation;
+    form.aggregation !== state.config.aggregation ||
+    form.mode !== state.config.mode ||
+    form.split !== state.config.split ||
+    Number(form.proximal_mu) !== state.config.proximal_mu ||
+    Number(form.round_seconds) !== state.config.round_seconds ||
+    Number(form.grace_seconds) !== state.config.grace_seconds;
+  // While a run is live its own mode decides the steps; otherwise the saved configuration does.
+  const swarm = (stage === 'idle' ? state.config.mode : state.mode) === 'swarm';
+  const nodes = state.hospitals.filter((hospital) => hospital.process);
+  const nodesRunning = nodes.filter((hospital) => hospital.process === 'running').length;
+  const nodesStatus = nodesRunning
+    ? 'running'
+    : nodes.some((hospital) => hospital.process !== 'idle')
+    ? stage
+    : 'idle';
 
   const act = async (name, path, body) => {
     setBusy(name);
@@ -84,6 +98,11 @@ function Pipeline({ state, onError }) {
       rounds: Number(form.rounds),
       epochs: Number(form.epochs),
       aggregation: form.aggregation,
+      mode: form.mode,
+      grace_seconds: Number(form.grace_seconds),
+      round_seconds: Number(form.round_seconds),
+      split: form.split,
+      proximal_mu: Number(form.proximal_mu),
     });
     setSaved(ok);
   };
@@ -116,6 +135,13 @@ function Pipeline({ state, onError }) {
           status={dirty ? 'idle' : 'completed'}
         >
           <form className="config" onSubmit={saveConfig}>
+            <label className="wide">
+              Mode
+              <select {...field('mode')}>
+                <option value="manager">Manager coordinates</option>
+                <option value="swarm">Swarm learning (no manager)</option>
+              </select>
+            </label>
             <label>
               Rounds
               <input type="number" min="1" {...field('rounds')} />
@@ -134,6 +160,29 @@ function Pipeline({ state, onError }) {
                 ))}
               </select>
             </label>
+            <label>
+              Data split
+              <select {...field('split')}>
+                <option value="even">Even</option>
+                <option value="skewed">Skewed</option>
+              </select>
+            </label>
+            <label title="FedProx: how strongly local training is pulled towards the global model. 0 turns it off.">
+              FedProx strength
+              <input type="number" min="0" max="10" step="0.01" {...field('proximal_mu')} />
+            </label>
+            {form.mode === 'swarm' && (
+              <>
+                <label>
+                  Wait for a silent hospital (s)
+                  <input type="number" min="5" {...field('grace_seconds')} />
+                </label>
+                <label title="Longest a round stays open for submissions. 0 means no limit.">
+                  Round time limit (s)
+                  <input type="number" min="0" {...field('round_seconds')} />
+                </label>
+              </>
+            )}
             <button className="button" type="submit" disabled={running || !dirty || busy === 'configure'}>
               {saved && !dirty ? 'Saved' : 'Save configuration'}
             </button>
@@ -146,7 +195,11 @@ function Pipeline({ state, onError }) {
         <Step
           number={2}
           title="Initialise network"
-          description="Split the data between the hospitals, deploy the contract and register them."
+          description={
+            swarm
+              ? 'Split the data, then deploy the swarm contract with the three hospitals as equal peers.'
+              : 'Split the data between the hospitals, deploy the contract and register them.'
+          }
           status={processes.setup.status}
         >
           <button
@@ -160,39 +213,65 @@ function Pipeline({ state, onError }) {
           {dirty && servicesUp && <p className="note">Save the configuration first.</p>}
         </Step>
 
-        <Step
-          number={3}
-          title="Hospitals join"
-          description="Each hospital connects, then waits for the model from the contract."
-          status={joined ? 'completed' : processes.collaborator.status}
-        >
-          <button
-            className="button button-primary"
-            disabled={stage !== 'ready' || busy === 'join'}
-            onClick={() => act('join', '/api/hospitals/join')}
+        {swarm ? (
+          <Step
+            number={3}
+            title="Start nodes"
+            description="Every hospital runs its own node: it trains, merges and votes. Nothing but the contract coordinates them."
+            status={nodesStatus}
           >
-            Join hospitals
-          </button>
-          {stage === 'hospitals_joined' && joined && (
-            <p className="note">All hospitals have joined and are waiting. Start training to continue.</p>
-          )}
-        </Step>
+            <button
+              className="button button-primary"
+              disabled={stage !== 'ready' || busy === 'nodes'}
+              onClick={() => act('nodes', '/api/nodes/start')}
+            >
+              Start nodes
+            </button>
+            {stage === 'training' && (
+              <p className="note">
+                {nodesRunning} of {nodes.length} nodes running. Stop one in the Overview tab to see the others
+                carry on; two must stay for a round to complete.
+              </p>
+            )}
+            {finished && <p className="note">This run has ended. Initialise a new network to run again.</p>}
+          </Step>
+        ) : (
+          <>
+            <Step
+              number={3}
+              title="Hospitals join"
+              description="Each hospital connects, then waits for the model from the contract."
+              status={joined ? 'completed' : processes.collaborator.status}
+            >
+              <button
+                className="button button-primary"
+                disabled={stage !== 'ready' || busy === 'join'}
+                onClick={() => act('join', '/api/hospitals/join')}
+              >
+                Join hospitals
+              </button>
+              {stage === 'hospitals_joined' && joined && (
+                <p className="note">All hospitals have joined and are waiting. Start training to continue.</p>
+              )}
+            </Step>
 
-        <Step
-          number={4}
-          title="Train"
-          description="The manager publishes the model and aggregates the weights every round."
-          status={processes.manager.status}
-        >
-          <button
-            className="button button-primary"
-            disabled={stage !== 'hospitals_joined' || busy === 'train'}
-            onClick={() => act('train', '/api/training/start')}
-          >
-            Start training
-          </button>
-          {finished && <p className="note">This run has ended. Initialise a new network to run again.</p>}
-        </Step>
+            <Step
+              number={4}
+              title="Train"
+              description="The manager publishes the model and aggregates the weights every round."
+              status={processes.manager.status}
+            >
+              <button
+                className="button button-primary"
+                disabled={stage !== 'hospitals_joined' || busy === 'train'}
+                onClick={() => act('train', '/api/training/start')}
+              >
+                Start training
+              </button>
+              {finished && <p className="note">This run has ended. Initialise a new network to run again.</p>}
+            </Step>
+          </>
+        )}
       </ol>
     </section>
   );

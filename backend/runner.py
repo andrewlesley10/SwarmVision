@@ -24,13 +24,14 @@ def classify(line):
 
 
 class ScriptRunner:
-    """One `python -m scripts.<name>` process with its log and status.
+    """One `python -m scripts.<module> [args]` process with its log and status.
 
     Status is one of: idle, running, completed, failed, stopped.
     """
 
-    def __init__(self, name, on_line=None, on_exit=None):
+    def __init__(self, name, on_line=None, on_exit=None, module=None, args=()):
         self.name = name
+        self.command = [sys.executable, "-u", "-m", f"scripts.{module or name}", *args]
         self._on_line = on_line
         self._on_exit = on_exit
         self._lock = threading.Lock()
@@ -56,7 +57,7 @@ class ScriptRunner:
             self.status = "running"
             self.started_at = time.time()
             self.process = subprocess.Popen(
-                [sys.executable, "-u", "-m", f"scripts.{self.name}"],
+                self.command,
                 cwd=settings.PROJECT_ROOT,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

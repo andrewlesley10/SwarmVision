@@ -59,15 +59,23 @@ def _share(samples, proportions):
     return shares
 
 
-def split_between_hospitals(pools, hospital_split=None, seed=settings.RANDOM_SEED):
-    """Give every hospital its share of each split, with the same class mix."""
+def split_between_hospitals(pools, hospital_split=None, seed=settings.RANDOM_SEED, train_shares=None):
+    """Give every hospital its share of each split.
+
+    By default every hospital gets the same class mix. `train_shares` maps a
+    class index to the share of that class's training images each hospital
+    receives, which gives the hospitals different class mixes (non-IID).
+    """
     hospital_split = hospital_split or settings.HOSPITAL_SPLIT
     names = list(hospital_split)
     datasets = {name: {split: [] for split in pools} for name in names}
     for split, samples in pools.items():
         for label_index in range(len(settings.LABELS)):
             of_label = [s for s in samples if s[1] == label_index]
-            for name, share in zip(names, _share(of_label, list(hospital_split.values()))):
+            proportions = list(hospital_split.values())
+            if train_shares and split == "train":
+                proportions = list(train_shares[label_index])
+            for name, share in zip(names, _share(of_label, proportions)):
                 datasets[name][split] += share
     for name in names:
         for samples in datasets[name].values():
@@ -75,18 +83,23 @@ def split_between_hospitals(pools, hospital_split=None, seed=settings.RANDOM_SEE
     return {name: Hospital(name=name, dataset=datasets[name]) for name in names}
 
 
-def create_hospitals():
+def create_hospitals(split=None):
+    """Hospitals with their data. `split` is "even" or "skewed" (default: the run configuration)."""
+    split = split or settings.read_run_config()["split"]
+    if split not in settings.DATA_SPLITS:
+        raise ValueError(f"Unknown split '{split}'. Choose from {settings.DATA_SPLITS}.")
     pools = limit_training_pool(scan_dataset(), settings.DATASET_LIMIT)
-    return split_between_hospitals(pools)
+    train_shares = settings.SKEWED_TRAIN_SHARES if split == "skewed" else None
+    return split_between_hospitals(pools, train_shares=train_shares)
 
 
 # ------------------------------------------------------- simulation state
 
 
-def save_simulation_state(hospitals, contract_address, deploy_block):
+def save_simulation_state(hospitals, contract_address, deploy_block, mode="manager"):
     """Persist the hospitals and the deployed contract for the other scripts."""
     state = {
-        "contract": {"address": contract_address, "deploy_block": deploy_block},
+        "contract": {"address": contract_address, "deploy_block": deploy_block, "mode": mode},
         "hospitals": {name: hospital.to_dict() for name, hospital in hospitals.items()},
     }
     settings.RUNTIME_DIR.mkdir(parents=True, exist_ok=True)

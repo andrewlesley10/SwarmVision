@@ -4,9 +4,11 @@ import urllib.request
 
 from swarmvision import settings
 
-CHAIN_URL = "http://127.0.0.1:7545"
-IPFS_URL = "http://127.0.0.1:5001/api/v0/version"
-CONTRACT_BUILD = settings.PROJECT_ROOT / "build" / "contracts" / "FederatedLearning.json"
+CHAIN_URL = settings.CHAIN_URL
+IPFS_URL = f"{settings.IPFS_API_URL}/api/v0/version"
+CONTRACT_BUILDS = settings.PROJECT_ROOT / "build" / "contracts"
+CONTRACT_NAMES = {"manager": "FederatedLearning", "swarm": "SwarmLearning"}
+SWARM_PHASES = ("SUBMIT", "MERGE", "DONE")
 # Arguments too large or not meaningful to show in the audit trail.
 HIDDEN_ARGUMENTS = {"send_model": "model architecture", "send_compile_info": "compile settings"}
 
@@ -60,19 +62,27 @@ class ChainView:
         self._entries = []
         self._next_block = 0
 
-    def _contract(self, address):
+    @staticmethod
+    def _mode(simulation):
+        return simulation["contract"].get("mode", "manager")
+
+    def _contract(self, simulation):
         from web3 import Web3
 
         w3 = Web3(Web3.HTTPProvider(CHAIN_URL, request_kwargs={"timeout": 3}))
-        with open(CONTRACT_BUILD) as f:
+        with open(CONTRACT_BUILDS / f"{CONTRACT_NAMES[self._mode(simulation)]}.json") as f:
             abi = json.load(f)["abi"]
-        return w3, w3.eth.contract(address=address, abi=abi)
+        return w3, w3.eth.contract(address=simulation["contract"]["address"], abi=abi)
 
     def state(self, simulation):
         if not simulation:
             return None
         try:
-            _, contract = self._contract(simulation["contract"]["address"])
+            _, contract = self._contract(simulation)
+            if self._mode(simulation) == "swarm":
+                round_number, phase, _, _, total = contract.functions.status().call()
+                phase = SWARM_PHASES[phase]
+                return phase if phase == "DONE" else f"ROUND {round_number}/{total} {phase}"
             return contract.functions.get_state().call()
         except Exception:
             return None
@@ -87,15 +97,15 @@ class ChainView:
             self._entries = []
             self._next_block = simulation["contract"]["deploy_block"]
 
-        w3, contract = self._contract(address)
+        w3, contract = self._contract(simulation)
         actors = {h["address"].lower(): h["name"] for h in simulation["hospitals"]}
         events = {
             w3.keccak(text=f"{e['name']}({','.join(i['type'] for i in e['inputs'])})").hex(): e["name"]
             for e in contract.abi
             if e["type"] == "event"
         }
-        owner = contract.functions.owner().call().lower()
-        actors[owner] = "Manager"
+        if self._mode(simulation) == "manager":
+            actors[contract.functions.owner().call().lower()] = "Manager"
 
         latest = w3.eth.block_number
         for number in range(self._next_block, latest + 1):
@@ -127,7 +137,7 @@ class ChainView:
             "time": block["timestamp"],
             "tx": tx["hash"].hex(),
             "from": tx["from"],
-            "actor": actors.get(tx["from"].lower(), "Unknown"),
+            "actor": actors.get(tx["from"].lower(), "Deployer" if deployed else "Unknown"),
             "function": function,
             "detail": detail,
             "events": [

@@ -67,7 +67,7 @@ function TunedThreshold({ report }) {
   if (!tuned) return null;
   const rows = [
     ['Default (0.500)', report.confusion_matrix],
-    [`Tuned (${decimal(tuned.threshold)})`, tuned.confusion_matrix],
+    [tuned.threshold == null ? 'Tuned by each hospital' : `Tuned (${decimal(tuned.threshold)})`, tuned.confusion_matrix],
   ];
   return (
     <div className="tuned">
@@ -75,6 +75,7 @@ function TunedThreshold({ report }) {
       <p className="muted">
         The tuned cut-off is the one with the best balanced accuracy on the validation images. Both rows
         are measured on the test images.
+        {tuned.threshold == null && ' In swarm mode every hospital tunes its own cut-off on its own images.'}
       </p>
       <table className="table">
         <thead>
@@ -105,6 +106,46 @@ function TunedThreshold({ report }) {
   );
 }
 
+// Swarm mode: every hospital scores the agreed model on its own test images.
+function PerHospital({ report }) {
+  if (!report.nodes) return null;
+  return (
+    <div className="tuned">
+      <h4>Per hospital</h4>
+      <p className="muted">
+        Each hospital scores the agreed model on its own test images. The round's figures add their counts
+        together; loss and AUC are averages weighted by the number of test images.
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Hospital</th>
+            <th>Test images</th>
+            <th>Accuracy</th>
+            <th>Balanced accuracy</th>
+            <th>AUC</th>
+            <th>OSCC recall</th>
+            <th>Normal recall</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(report.nodes).map(([name, node]) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>{node.confusion_matrix.flat().reduce((sum, count) => sum + count, 0)}</td>
+              <td>{percent(node.metrics.accuracy)}</td>
+              <td>{percent(balancedAccuracy(node.confusion_matrix))}</td>
+              <td>{decimal(node.metrics.auc)}</td>
+              <td>{percent(classRecall(node.confusion_matrix, 1))}</td>
+              <td>{percent(classRecall(node.confusion_matrix, 0))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Results({ reports }) {
   const [expanded, setExpanded] = useState(null);
 
@@ -124,7 +165,7 @@ function Results({ reports }) {
   return (
     <div className="stack">
       <section className="tiles">
-        <Tile label="Accuracy" value={percent(latest.metrics.accuracy)} hint={`Round ${latest.round}, pooled test set`} />
+        <Tile label="Accuracy" value={percent(latest.metrics.accuracy)} hint={`Round ${latest.round}, ${latest.nodes ? 'hospitals\' own test sets' : 'pooled test set'}`} />
         <Tile
           label="Balanced accuracy"
           value={percent(balancedAccuracy(latest.confusion_matrix))}
@@ -206,6 +247,7 @@ function Results({ reports }) {
                         </div>
                         <ConfusionMatrix matrix={report.confusion_matrix} />
                       </div>
+                      <PerHospital report={report} />
                       <TunedThreshold report={report} />
                     </td>
                   </tr>

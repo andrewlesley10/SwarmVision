@@ -84,3 +84,73 @@ class RunProgress:
                     "val_loss": val_loss,
                     "val_accuracy": val_accuracy,
                 }
+
+
+NODE_ROUND = re.compile(r"^Round (\d+)/(\d+) (?:- )?(.*)")
+NODE_PHASES = (
+    ("training", "training"),
+    ("weights submitted", "submitted"),
+    ("waiting for the other hospitals", "submitted"),
+    ("closing submissions", "submitted"),
+    ("merging", "merging"),
+    ("voted", "voted"),
+    ("waiting for the votes", "voted"),
+    ("finalised", "synced"),
+)
+
+
+class SwarmProgress:
+    """Progress of a swarm run, read from the output of the hospitals' nodes."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.current_round = 0
+        self.completed_rounds = 0
+        self.finished = False
+        self.default_phase = "registered"
+        self.hospitals = {}
+
+    def _hospital(self, name):
+        return self.hospitals.setdefault(
+            name, {"phase": self.default_phase, "round": 0, "epoch": 0, "epochs": 0, "metrics": None}
+        )
+
+    def on_node_line(self, name, line):
+        hospital = self._hospital(name)
+        if line.startswith("Node "):
+            hospital["phase"] = "ready"
+        elif line.startswith("Missed round"):
+            hospital["phase"] = "rejoining"
+        elif line.startswith("Swarm learning finished"):
+            hospital["phase"] = "finished"
+            self.finished = True
+        elif NODE_ROUND.match(line):
+            round_number, _, rest = NODE_ROUND.match(line).groups()
+            round_number = int(round_number)
+            for text, phase in NODE_PHASES:
+                if rest.startswith(text):
+                    hospital["phase"] = phase
+                    break
+            if hospital["phase"] == "synced":
+                self.completed_rounds = max(self.completed_rounds, round_number)
+            else:
+                hospital["round"] = round_number
+                self.current_round = max(self.current_round, round_number)
+                if hospital["phase"] == "training" and rest.startswith("training"):
+                    hospital["epoch"] = 0
+        elif hospital["phase"] == "training":
+            match = EPOCH.match(line)
+            if match:
+                hospital.update(epoch=int(match.group(1)), epochs=int(match.group(2)))
+                return
+            match = EPOCH_METRICS.search(line)
+            if match:
+                loss, accuracy, val_loss, val_accuracy = map(float, match.groups())
+                hospital["metrics"] = {
+                    "loss": loss,
+                    "accuracy": accuracy,
+                    "val_loss": val_loss,
+                    "val_accuracy": val_accuracy,
+                }

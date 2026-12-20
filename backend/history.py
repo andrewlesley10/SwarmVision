@@ -6,7 +6,7 @@ import time
 from swarmvision import settings
 
 RUN_ID = re.compile(r"^\d{8}-\d{6}$")
-LOG_SOURCES = ("setup", "collaborator", "manager")
+LOG_SOURCE = re.compile(r"^[A-Za-z-]+$")
 
 
 def new_run_id():
@@ -44,6 +44,7 @@ def summarise(run_id, state, reports):
         "finished_at": finished,
         "status": state["stage"],
         "config": state["run_config"],
+        "mode": state["run_config"].get("mode", "manager"),
         "dataset_limit": state["dataset_limit"],
         "contract": state["contract"]["address"],
         "rounds_completed": state["run"]["completed_rounds"],
@@ -61,8 +62,8 @@ def save(run_id, state, logs, reports, audit):
     _write(folder / "state.json", state)
     _write(folder / "rounds.json", reports)
     _write(folder / "audit.json", audit)
-    for source in LOG_SOURCES:
-        _write(folder / "logs" / f"{source}.json", logs.get(source, []))
+    for source, lines in logs.items():
+        _write(folder / "logs" / f"{source}.json", lines)
 
 
 def list_runs(query=""):
@@ -83,6 +84,7 @@ def list_runs(query=""):
                 summary["id"],
                 summary["status"],
                 summary["config"]["aggregation"],
+                summary.get("mode", "manager"),
                 time.strftime("%Y-%m-%d %H:%M %d %B %Y %A", time.localtime(started)) if started else "",
             ]
         ).lower()
@@ -104,6 +106,6 @@ def load(run_id):
 
 
 def load_logs(run_id, source):
-    if source not in LOG_SOURCES:
+    if not LOG_SOURCE.match(source or ""):
         raise ValueError("Unknown log source")
     return _read(_run_dir(run_id) / "logs" / f"{source}.json", [])

@@ -25,7 +25,7 @@ function LiveRun({ state, onError }) {
       <aside>
         <Pipeline state={state} onError={onError} />
       </aside>
-      <RunView state={state} reports={reportData?.reports || []} logsPath="/api/logs" auditPath="/api/audit" />
+      <RunView state={state} reports={reportData?.reports || []} logsPath="/api/logs" auditPath="/api/audit" live />
     </main>
   );
 }

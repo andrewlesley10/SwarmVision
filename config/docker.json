@@ -1,0 +1,7 @@
+{
+    "rounds": 3,
+    "epochs": 2,
+    "aggregation": "fedavg",
+    "mode": "swarm",
+    "grace_seconds": 30
+}

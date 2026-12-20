@@ -58,6 +58,7 @@ function RunList() {
                 <th>Status</th>
                 <th>Rounds</th>
                 <th>Epochs</th>
+                <th>Mode</th>
                 <th>Aggregation</th>
                 <th>Accuracy</th>
                 <th>AUC</th>
@@ -83,6 +84,7 @@ function RunList() {
                     {run.rounds_completed} / {run.total_rounds}
                   </td>
                   <td>{run.config.epochs}</td>
+                  <td>{run.mode === 'swarm' ? 'Swarm' : 'Manager'}</td>
                   <td>{run.config.aggregation}</td>
                   <td>{percent(run.accuracy)}</td>
                   <td>{decimal(run.auc)}</td>

@@ -4,13 +4,12 @@ All hospitals are simulated in this one process, one after the other.
 
     python -m scripts.collaborator
 """
-import tensorflow as tf
-
 from swarmvision import settings
 from swarmvision.chain import EventCursor, load_contract
 from swarmvision.data import load_simulation_state, make_dataset
-from swarmvision.model import compile_arguments, decode_compile_info, decode_model, set_reproducibility
+from swarmvision.model import decode_compile_info, decode_model, set_reproducibility
 from swarmvision.storage import WeightStore
+from swarmvision.training import train_one_round
 
 
 def retrieve_model(contract, hospital):
@@ -27,54 +26,12 @@ def retrieve_model(contract, hospital):
     return decode_compile_info(compile_tx.return_value)
 
 
-class StepLogger(tf.keras.callbacks.Callback):
-    """Print the running training metrics every few steps, one plain line each.
-
-    Keras' own progress bar redraws one line in place, which is unreadable in a log.
-    """
-
-    def __init__(self, every=settings.LOG_EVERY_STEPS):
-        super().__init__()
-        self.every = every
-
-    def on_train_batch_end(self, batch, logs=None):
-        step, total = batch + 1, self.params.get("steps")
-        if step % self.every and step != total:
-            return
-        metrics = " - ".join(f"{key}: {value:.4f}" for key, value in (logs or {}).items())
-        print(f"  step {step}/{total or '?'} - {metrics}")
-
-
 def train_and_submit(contract, store, hospital, datasets, epochs, compile_info):
     """One local training round, then publish the weights hash on chain."""
-    # Compile again every round. This keeps the weights and gives a fresh optimiser,
-    # so the learning rate lowered in one round does not carry over to the next.
-    hospital.model.compile(**compile_arguments(compile_info))
-
-    # Validation AUC, not loss: the validation images are mostly OSCC, and AUC does
-    # not depend on the class mix.
-    callbacks = [
-        tf.keras.callbacks.EarlyStopping(
-            monitor="val_auc", mode="max", patience=3, restore_best_weights=True, verbose=1
-        ),
-        tf.keras.callbacks.ReduceLROnPlateau(
-            monitor="val_auc", mode="max", factor=0.5, patience=2, min_lr=1e-6, verbose=1
-        ),
-    ]
-    if settings.LOG_EVERY_STEPS:
-        callbacks.append(StepLogger())
-    hospital.model.fit(
-        datasets["train"],
-        validation_data=datasets["val"],
-        epochs=epochs,
-        callbacks=callbacks,
-        verbose=2,
-    )
-    metrics = hospital.model.evaluate(datasets["test"], verbose=0)
-
+    metrics = train_one_round(hospital.model, datasets, epochs, compile_info)
     weights_hash = store.put(hospital.model.get_weights())
     contract.send_weights(weights_hash, {"from": hospital.address})
-    return dict(zip(hospital.model.metrics_names, metrics))
+    return metrics
 
 
 def retrieve_aggregated_weights(contract, store, hospital):

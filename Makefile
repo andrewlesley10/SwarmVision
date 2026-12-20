@@ -4,7 +4,7 @@ BIN     := $(VENV)/bin
 NETWORK ?= fl-local
 PORT    ?= 7545
 
-.PHONY: help install network chain ipfs setup manager collaborator backend frontend test clean
+.PHONY: help install network chain ipfs setup manager collaborator node centralised cross-validate compare backend frontend test clean
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -32,6 +32,18 @@ manager: ## Start the manager (run `make collaborator` in another terminal)
 
 collaborator: ## Start the hospitals
 	SWARMVISION_NETWORK=$(NETWORK) $(BIN)/python -m scripts.collaborator
+
+node: ## Swarm mode: start one hospital node, e.g. `make node NAME=Alpha`
+	SWARMVISION_NETWORK=$(NETWORK) $(BIN)/python -m scripts.node $(NAME)
+
+centralised: ## Baseline: train the same CNN on all the data in one place
+	$(BIN)/python -m scripts.centralised
+
+cross-validate: ## Cross-validate the CNN over the original images (FOLDS=5)
+	$(BIN)/python -m scripts.cross_validate $(FOLDS)
+
+compare: ## Print the saved runs side by side
+	$(BIN)/python -m scripts.compare
 
 backend: ## Start the dashboard API on port 5003
 	$(BIN)/python -m backend.app

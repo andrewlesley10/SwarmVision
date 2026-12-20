@@ -82,95 +82,31 @@ So Flower moves the weights and runs the rounds, and the chain remains the acces
 4. Switch the dashboard's progress tracking, then delete the old manager and collaborator scripts.
 5. Run the comparison in item 2.
 
-## 2. Compare aggregation strategies properly
+## 2. Run the comparison
 
-- Run FedAvg, FedProx and the similarity-weighted strategy (already in `swarmvision/aggregation.py`, selectable in `config/fl_config.json`) on the same split and seed.
-- Add a centralised baseline: the same CNN trained on all the data in one place.
-- Report accuracy, AUC and recall on the OSCC class for each.
+The pieces exist: `fedavg`, `median` and the similarity strategies, FedProx (`proximal_mu`), the skewed split, a centralised baseline (`make centralised`), cross-validation (`make cross-validate`) and a comparison table (`make compare`). None has been run at full size.
 
-## 3. Uneven (non-IID) hospitals
+- Run each setting once on all images, on the even and on the skewed split, and record the table from `make compare` in the README.
+- Each federated run takes about four hours on an M1 with 8 GB, and cross-validation about five times a centralised run, so this belongs on a bigger machine or a free GPU notebook (Kaggle, Colab).
+- FedProx here is an approximation (a pull towards the global model after each batch). If the comparison matters for a paper, implement the exact proximal term or use Flower (item 1).
 
-- Today the images are shuffled before being shared out, so every hospital sees the same kind of data.
-- Add a skewed split, for example different class ratios per hospital, which is where FedProx and similarity weighting are expected to help.
+## 3. (done) Uneven hospitals
 
-## 4. Swarm learning: no central coordinator
+Implemented as `"split": "skewed"`. See the README.
 
-This was the original idea behind the project's name. Today a manager process owns the contract, aggregates the weights and moves the rounds forward, so it is a trusted central party. In swarm learning the hospitals are equal peers and the contract alone coordinates them.
+## 4. Swarm learning: next steps
 
-Note that this and the Flower route (item 1) pull in different directions: Flower keeps a central server, swarm learning removes it. Pick one as the main line. Swarm learning matches the project's claim of "no trusted coordinator" better.
+Swarm learning is implemented as a second mode (`"mode": "swarm"`), with a round time limit, encrypted weights, a median merge rule and an animation. See the README. What is left:
 
-### Proposed design
-
-```mermaid
-flowchart LR
-    subgraph Peers
-        A[Node Alpha<br/>own process, own account]
-        B[Node Beta<br/>own process, own account]
-        G[Node Gamma<br/>own process, own account]
-    end
-    C[(SwarmLearning<br/>smart contract)]
-    I[(IPFS)]
-
-    A & B & G -- 1. weights --> I
-    A & B & G -- 2. submit weights hash --> C
-    C -- 3. event: quorum reached --> A & B & G
-    A & B & G -- 4. fetch peers' weights --> I
-    A & B & G -- 5. submit hash of merged model --> C
-    C -- 6. event: round finalised --> A & B & G
-```
-
-One round, step by step:
-
-1. Every node trains on its own data and uploads its weights to IPFS.
-2. Every node records its weights hash on the contract for the current round.
-3. When a quorum has submitted (for example two of three), or a deadline measured in blocks has passed, the contract emits `QuorumReached` with the list of accepted hashes.
-4. Every node downloads the accepted weights and merges them locally. The merge is deterministic, so honest nodes arrive at the same model.
-5. Every node records the hash of its merged model. This is a vote.
-6. When a quorum of nodes has voted for the same hash, the contract stores it as the round's global model, emits `RoundFinalised`, and opens the next round. No account has special rights.
-
-What this gives: no owner-only functions, a round that continues when one node drops out, and an on-chain record that the peers agreed on the merged model.
-
-### New technologies
-
-- **None are strictly required.** The same stack (Solidity, Ganache, Brownie, IPFS, TensorFlow) is enough to simulate it on one machine.
-- **Optional, for a stronger demonstration:**
-  - A robust merge rule (coordinate-wise median or trimmed mean) so one bad node cannot wreck the model.
-  - A multi-node private chain (for example Hyperledger Besu or Geth with proof of authority, one validator per hospital) instead of Ganache, so the chain itself is not run by one party either.
-  - Docker Compose, one container per hospital, to show the peers really are separate.
-
-### Changes to this repository
-
-| Part | Change |
-|---|---|
-| `contracts/SwarmLearning.sol` (new) | Replaces `FederatedLearning.sol`. Peer registration, a round counter, `submitWeights(round, hash)`, quorum and block deadline, `submitMerged(round, hash)` as a vote, finalisation by majority, and events for each step. No `onlyOwner` functions after setup. |
-| `scripts/node.py` (new) | One peer. Takes a hospital name, runs train, submit, wait for quorum, merge, vote, wait for finalisation, in a loop. Started once per hospital. |
-| `scripts/manager.py`, `scripts/collaborator.py` | Removed. |
-| `scripts/setup.py` | Deploys the contract and registers the peers, then has no further role. In a stricter version the peers register themselves and approve each other. |
-| `swarmvision/aggregation.py` | The merge must be bit-for-bit deterministic across nodes: fixed ordering of the inputs (sort by hash) and fixed float handling. Add the median rule. |
-| `swarmvision/evaluation.py` | Each node evaluates the merged model on its own test set. There is no pooled test set any more, because nobody holds everyone's data. The dashboard averages the nodes' reports. |
-| `swarmvision/chain.py` | `EventCursor` stays and becomes central: every node uses it to follow the contract. |
-| `backend/` | One process runner per node instead of manager and collaborator. Progress comes from the contract's round state and events. |
-| `frontend/` | The pipeline becomes Configure, Deploy, Start nodes. Add a per-node stop button to demonstrate a node dropping out, and show votes per round in the audit trail. |
-| Tests | Contract tests for quorum, deadline, a late submission, a wrong vote, and a node missing a round. A unit test that the merge gives the same hash regardless of input order. |
-
-### Things to decide
-
-- **Quorum size and deadline.** With three nodes, two of three is the natural choice.
-- **What a node does after missing a round:** rejoin from the latest finalised model, which the contract holds the hash of.
-- **Disagreement on the merged hash:** the round is not finalised and is repeated, or the minority is flagged. Decide which and record it on chain.
-- **Privacy:** weights on IPFS are readable by anyone who has the hash. Encrypting them for the registered peers would be the next step.
-
-### Suggested order
-
-1. Write `SwarmLearning.sol` with its contract tests.
-2. Write `scripts/node.py` and run three nodes by hand with plain averaging.
-3. Make the merge deterministic and add the vote step.
-4. Update the backend and dashboard, including the node-dropout demonstration.
-5. Add the median rule, then consider the multi-node chain.
+- **A full-size run.** It has only been run on 240-image samples. Run it on all images and compare with the manager-mode result. Three nodes train at once, so this needs more than 8 GB of memory or a smaller batch size.
+- **Try the Docker setup.** `docker-compose.yml` and `docker/` were written without Docker available and have never been run.
+- **A chain nobody owns.** A three-validator proof-of-authority network (Hyperledger Besu or Geth) instead of the single Ganache node. This also means the hospitals sign with their own private keys instead of Ganache's unlocked accounts, which touches every script that sends a transaction.
+- **A real key exchange** for the weights key, using the hospitals' key pairs, instead of files written by the setup step.
+- **Flag a hospital whose vote disagrees.** Today a wrong vote is outvoted and nothing else happens.
 
 ## 5. Dataset and evaluation
 
-- Repeat the full run with the class-imbalance changes (balanced metrics, tuned threshold, early stopping on validation AUC, fresh optimiser every round) and replace `results/run_8_rounds.json`. The saved run predates them.
+- Repeat the full manager-mode run with the class-imbalance changes (balanced metrics, tuned threshold, early stopping on validation AUC, fresh optimiser every round) and replace `results/run_8_rounds.json`. The saved run predates them.
 - Find out why the global model predicted a single class in rounds 1 to 4 of the saved run. Its AUC was already 0.70 in those rounds, so the ranking was partly right and the fixed 0.5 cut-off may be most of the problem. Averaging the BatchNormalization statistics of barely trained models is another suspect.
 - The test set has 126 images. Report confidence intervals, or use five-fold cross-validation over the 1,224 original (non-augmented) images, augmenting only the training folds.
 - Add more Normal images. Only 231 distinct Normal images are available for training. ORCHID (Zenodo) includes normal tissue; images from another lab will need stain normalisation (for example Macenko).

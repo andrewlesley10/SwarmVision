@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { post } from '../api';
 import { decimal, duration, percent, shortHash, STAGE_LABELS } from '../format';
 
 const PHASE_TONE = {
@@ -9,6 +10,13 @@ const PHASE_TONE = {
   training: 'running',
   submitted: 'completed',
   finished: 'completed',
+  // swarm mode
+  ready: 'idle',
+  merging: 'running',
+  voted: 'completed',
+  synced: 'completed',
+  rejoining: 'stopped',
+  offline: 'failed',
 };
 
 function Progress({ value, total, label }) {
@@ -20,7 +28,36 @@ function Progress({ value, total, label }) {
   );
 }
 
-function HospitalCard({ hospital }) {
+// Swarm mode: stop one hospital's node, or start it again so that it rejoins.
+function NodeControl({ hospital, stage }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const running = hospital.process === 'running';
+  if (!running && !['training', 'stopped', 'failed'].includes(stage)) return null;
+  if (!running && hospital.process === 'idle') return null;
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      await post(`/api/nodes/${hospital.name}/${running ? 'stop' : 'start'}`);
+      setError(null);
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="node-control">
+      <button className={`button ${running ? 'button-danger' : ''}`} disabled={busy} onClick={send}>
+        {running ? 'Stop node' : 'Start node again'}
+      </button>
+      {error && <p className="note note-warn">{error}</p>}
+    </div>
+  );
+}
+
+function HospitalCard({ hospital, stage, live }) {
   const { samples, metrics } = hospital;
   return (
     <article className="hospital">
@@ -66,13 +103,15 @@ function HospitalCard({ hospital }) {
           <dd>{percent(metrics?.val_accuracy)}</dd>
         </div>
       </dl>
+      {live && hospital.process && <NodeControl hospital={hospital} stage={stage} />}
     </article>
   );
 }
 
-function Overview({ state }) {
+function Overview({ state, live = false }) {
   if (!state) return null;
   const { run, hospitals, stage } = state;
+  const swarm = state.mode === 'swarm';
   return (
     <div className="stack">
       <section className="card">
@@ -94,7 +133,7 @@ function Overview({ state }) {
           </div>
           <div>
             <span className="figure figure-text">{run.manager_phase}</span>
-            <span className="figure-label">Manager</span>
+            <span className="figure-label">{swarm ? 'Contract (no manager)' : 'Manager'}</span>
           </div>
           <div>
             <span className="figure">{duration(run.elapsed_seconds)}</span>
@@ -112,7 +151,7 @@ function Overview({ state }) {
         {hospitals.length ? (
           <div className="hospitals">
             {hospitals.map((hospital) => (
-              <HospitalCard key={hospital.name} hospital={hospital} />
+              <HospitalCard key={hospital.name} hospital={hospital} stage={stage} live={live} />
             ))}
           </div>
         ) : (
